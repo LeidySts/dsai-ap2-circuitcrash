@@ -20,7 +20,9 @@ Cada tarefa vira uma branch, um PR e commits pequenos, com os trailers Agent:, S
 
 - [x] T006 `GET /admin`: números do jogo, jogadores do maior rating para o menor e lista de ações; quem não é admin recebe 403 e "Acesso restrito" (PR #30). Antes, o contrato `Repositorio` passou a declarar `ajustar_fagulhas`, `acoes_admin` (PR #28) e `total_partidas` (PR #29).
 - [x] T007 `POST /admin/ajuste`: ajusta o saldo e registra a ação; recusa saldo negativo, valor que não é inteiro, valor 0 e jogador inexistente, com mensagem clara (PR #31).
-- [ ] T008 `admin.html` e CSS em `app.css` funcionando a 390 px de largura e sem HTMX.
+- [x] T008 `admin.html` e CSS em `app.css` funcionando a 390 px de largura e sem HTMX.
+  - Teste automático: `tests/test_tela_admin.py` abre o `/admin` no Chrome pelo Playwright (`playwright` no grupo `dev`), a 390 px e com toda a rede externa bloqueada (sem HTMX e sem fontes). Confere que a página não rola para o lado e que as tabelas cabem inteiras na visão do admin, no "Acesso restrito", depois de um ajuste pelo formulário (aviso de sucesso) e num ajuste recusado (aviso de erro). Sem Chrome na máquina, os testes são pulados. A tela já estava pronta desde T006 e T007, então o teste passou de primeira; para provar que ele pega problema, os três cartões de números foram forçados lado a lado (`repeat(3, 150px)`): a página foi a 490 px e 3 dos 4 testes falharam. A mudança foi desfeita.
+  - Conferência visual em 28/11/2026, no Chrome 158 a 390 × 844 px: prints do painel do admin, do "Acesso restrito" e do aviso depois de ajustar +50 no `kai_k`. As três telas ficaram com 390 px de largura; números, formulário, tabelas e aviso aparecem inteiros, e a barra de navegação inferior mostra os quatro itens.
 
 ## Fase 4: Fechamento
 
