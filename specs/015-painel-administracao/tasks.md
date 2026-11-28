@@ -26,7 +26,13 @@ Cada tarefa vira uma branch, um PR e commits pequenos, com os trailers Agent:, S
 
 ## Fase 4: Fechamento
 
-- [ ] T009 Verificações completas: `ruff format`, `ruff check`, `mypy src`, `pytest`, cobertura de pelo menos 70% nas linhas do diff, duplicação (`jscpd`) de até 5% e `gitleaks` sem segredos.
+- [x] T009 Verificações completas: `ruff format`, `ruff check`, `mypy src`, `pytest`, cobertura de pelo menos 70% nas linhas do diff, duplicação (`jscpd`) de até 5% e `gitleaks` sem segredos.
+  - Rodadas uma vez em 28/11/2026, sobre a `main` em `906a1ed` (depois do PR #33), sem mudar o projeto. O "diff" é tudo o que a spec 015 mudou: de `882ecda` (merge do PR #22, antes do primeiro código) até a `main`.
+  - `uv run ruff format`: 112 files left unchanged. `uv run ruff check`: All checks passed!. `uv run mypy src`: Success, 28 source files.
+  - `pytest`: 397 passed, nenhum pulado (os 4 de `test_tela_admin.py` rodaram no Chrome). Cobertura geral de `src/`: 96%.
+  - Cobertura do diff: **100%** (106 linhas de Python em `src/`, nenhuma sem teste), com `uv run --with pytest-cov --with diff-cover pytest --cov=src/circuitcrash --cov-report=xml:coverage.xml` e `diff-cover coverage.xml --compare-branch=882ecda --fail-under=70`. A migração 0002 (`migracoes/`) fica fora dessa conta.
+  - Duplicação: **0,32%** (23 de 7.205 linhas) com `npx jscpd@4.0.5 src tests --threshold 5`. Os 3 trechos repetidos são anteriores à spec 015 (testes do MCP, `inicio.html`/`perfil.html` e `loja.py`); nenhum está nos arquivos do painel.
+  - Segredos: **nenhum**, com `gitleaks git --redact` 8.21.2 (executável oficial das releases do GitHub, checksum conferido), nos commits da spec 015 (`--log-opts=882ecda..HEAD`, 12 commits sem os merges) e no histórico inteiro (`--log-opts=--all`, 103 commits).
 - [ ] T010 README (painel pronto e a variável `ADMIN_USUARIO`) e Render com `ADMIN_USUARIO` definida.
 
 ## Dependências
