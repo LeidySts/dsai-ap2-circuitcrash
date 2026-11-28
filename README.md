@@ -26,12 +26,12 @@ A página `/admin` mostra os números do jogo (jogadores, partidas e Fagulhas em
 O administrador é o jogador cujo **apelido** está na variável `ADMIN_USUARIO` (sem diferenciar maiúsculas). Com a variável vazia, ninguém entra. Quem não é o administrador vê só "Acesso restrito".
 
 - **No computador:** coloque `ADMIN_USUARIO=luma_dev` no `.env`, reinicie o servidor, escolha `luma_dev` em **Demo como** e abra `/admin`.
-- **No Render:** veja [Publicação (Render)](#publicação-render).
+- **No Render:** o painel fica **desligado** (`ADMIN_USUARIO` vazio). Veja a limitação abaixo.
 
-**Limitação desta versão:** não há login com senha (fora do escopo da spec), então a proteção é só pelo apelido.
+**Limitação desta versão: o painel só deve ser ligado quando existir login real.** A proteção é só pelo apelido, e o site publicado hoje não tem login: só os perfis de **Demo como**. Em 28/11/2026, com `ADMIN_USUARIO=voltz_br` no Render, qualquer visitante abria o `/admin` sem login e conseguia mudar o saldo dos jogadores. Por isso, no Render, `ADMIN_USUARIO` fica vazio e todo visitante vê "Acesso restrito".
 
-- Não use `voltz_br` como administrador: quem abre o site sem entrar com o Google é tratado como `voltz_br`. Nem `luma_dev` fora do computador: qualquer visitante troca para ele em **Demo como**.
-- No Render, use o apelido da sua conta Google, que vem do nome da conta (por exemplo, "Leidiane Santos" vira `leidiane_santos`) e aparece no **Perfil** depois de entrar. Como o banco é recriado a cada reinício, o apelido fica com quem entrar primeiro com aquele nome; se outra pessoa com o mesmo nome no Google entrar antes, ela fica com o apelido e com o painel.
+- Nunca use um perfil de demonstração como administrador fora do computador: quem abre o site sem login já é `voltz_br`, e qualquer visitante troca para `luma_dev` em **Demo como**.
+- O painel pode ser ligado quando o site tiver login de verdade, por exemplo o [login com Google](#login-com-google) configurado no Render, com `ADMIN_USUARIO` igual ao apelido da conta de quem administra (o apelido vem do nome da conta, como "Leidiane Santos" → `leidiane_santos`, e aparece no **Perfil**). Mesmo assim fica um risco: como o banco é recriado a cada reinício, o apelido fica com quem entrar primeiro com aquele nome. O caminho seguro, previsto em [Próximos passos](#próximos-passos), é definir o administrador pelo e-mail da conta.
 
 Especificação: SPEC/2026-11-26-painel-administracao.md. Plano e tarefas em `specs/015-painel-administracao/`.
 
@@ -152,7 +152,7 @@ Para refazer a publicação do zero:
 
 Para voltar ao estado inicial antes de apresentar, reinicie o serviço pelo painel do Render (**Restart service**) ou faça um novo deploy.
 
-Para ligar o painel de administração no serviço que já existe: entre no site com a sua conta Google e anote o apelido que aparece no **Perfil**. No painel do Render, abra o serviço `circuitcrash` → **Environment** → **Add Environment Variable**, crie `ADMIN_USUARIO` com esse apelido e salve escolhendo a opção que faz o deploy. Depois do deploy, entre de novo com o Google e abra `/admin`. Para conferir que está protegido, abra `/admin` numa janela anônima: deve aparecer "Acesso restrito".
+O painel de administração fica desligado no Render (`ADMIN_USUARIO` vazio) enquanto o site não tiver login real; veja a limitação em [Painel de administração](#painel-de-administração). Nunca preencha `ADMIN_USUARIO` com `voltz_br` ou `luma_dev`. Para ligar depois que o [login com Google](#login-com-google) estiver configurado no serviço: entre no site com a sua conta Google e anote o apelido que aparece no **Perfil**. No painel do Render, abra o serviço `circuitcrash` → **Environment** → **Add Environment Variable**, crie `ADMIN_USUARIO` com esse apelido e salve escolhendo a opção que faz o deploy. Depois do deploy, entre de novo com o Google e abra `/admin`. Para conferir que está protegido, abra `/admin` numa janela anônima: deve aparecer "Acesso restrito".
 
 ## Qualidade
 ```powershell
