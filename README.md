@@ -6,7 +6,7 @@ Puzzle de circuitos por turnos para 4 jogadores, jogado no navegador do computad
 
 **Jogue online:** <https://circuitcrash-7ohn.onrender.com/> (plano gratuito do Render: o primeiro acesso depois de um tempo parado pode levar alguns segundos)
 
-Esta versão traz a **interface web completa**: partida de demonstração jogável, perfil, loja de avatares, ranking e regras. Os dados ficam num **banco SQLite** (ou PostgreSQL), ou em memória se nenhum banco for configurado. Quem quiser entra com a **conta Google** e ganha um perfil próprio; sem login, os perfis de demonstração continuam funcionando.
+Esta versão traz a **interface web completa**: partida de demonstração jogável, perfil, loja de avatares, ranking e regras. Os dados ficam num **banco SQLite** (ou PostgreSQL), ou em memória se nenhum banco for configurado. Quem quiser entra com a **conta Google** e ganha um perfil próprio; sem login, os perfis de demonstração continuam funcionando. Quem administra o jogo tem um **painel de administração** em `/admin`.
 
 
 ## Cartas especiais
@@ -18,6 +18,22 @@ Cada jogador tem uma carta de cada tipo por partida, e usar uma carta gasta o tu
 - Ponte: liga uma peça sua, por cima de uma peça adversária, a uma casa vazia.
 
 Especificação: SPEC/2026-11-24-cartas-especiais.md.
+
+## Painel de administração
+
+A página `/admin` mostra os números do jogo (jogadores, partidas e Fagulhas em circulação), os jogadores do maior rating para o menor e a lista de ajustes de saldo (quem ajustou, em qual jogador, valor e horário). Pelo formulário da página, o administrador soma ou tira Fagulhas de um jogador; o saldo nunca fica negativo e um ajuste de 0 é recusado. A página funciona no celular e sem HTMX.
+
+O administrador é o jogador cujo **apelido** está na variável `ADMIN_USUARIO` (sem diferenciar maiúsculas). Com a variável vazia, ninguém entra. Quem não é o administrador vê só "Acesso restrito".
+
+- **No computador:** coloque `ADMIN_USUARIO=luma_dev` no `.env`, reinicie o servidor, escolha `luma_dev` em **Demo como** e abra `/admin`.
+- **No Render:** veja [Publicação (Render)](#publicação-render).
+
+**Limitação desta versão:** não há login com senha (fora do escopo da spec), então a proteção é só pelo apelido.
+
+- Não use `voltz_br` como administrador: quem abre o site sem entrar com o Google é tratado como `voltz_br`. Nem `luma_dev` fora do computador: qualquer visitante troca para ele em **Demo como**.
+- No Render, use o apelido da sua conta Google, que vem do nome da conta (por exemplo, "Leidiane Santos" vira `leidiane_santos`) e aparece no **Perfil** depois de entrar. Como o banco é recriado a cada reinício, o apelido fica com quem entrar primeiro com aquele nome; se outra pessoa com o mesmo nome no Google entrar antes, ela fica com o apelido e com o painel.
+
+Especificação: SPEC/2026-11-26-painel-administracao.md. Plano e tarefas em `specs/015-painel-administracao/`.
 
 ## Stack
 | Camada | Tecnologia |
@@ -129,12 +145,14 @@ O serviço é descrito no `render.yaml` (spec `specs/004-publicacao/`). Um push 
 Para refazer a publicação do zero:
 1. Entre em <https://dashboard.render.com> com a conta do GitHub e dê acesso ao repositório `dsai-ap1-circuitcrash`.
 2. Clique em **New** → **Blueprint**, escolha o repositório e a branch `main`. O Render lê o `render.yaml` e mostra o Web Service `circuitcrash` (plano free).
-3. Confirme em **Deploy Blueprint**. Não é preciso digitar nenhuma variável: a `SECRET_KEY` é gerada pelo Render e as outras estão no `render.yaml`.
+3. Confirme em **Deploy Blueprint**. A `SECRET_KEY` é gerada pelo Render e quase todas as outras estão no `render.yaml`. O Render pede para digitar só as que não podem ficar no repositório: `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` (veja [Login com Google](#login-com-google)) e `ADMIN_USUARIO` (veja [Painel de administração](#painel-de-administração)). Elas podem ficar em branco e ser preenchidas depois em **Environment**.
 4. Acompanhe o log do deploy até aparecer o servidor no ar (o build leva alguns minutos). Se o build falhar por causa do `PYTHON_VERSION`, troque no `render.yaml` por uma versão disponível a partir da 3.12.
 5. Abra a URL que o Render mostra no topo da página do serviço e confira `/health`, que deve responder `{"status":"ok"}`. Depois navegue por início, partida, perfil, loja, ranking e regras, no computador e no celular.
 6. Se a URL mudar, atualize o link **Jogue online** no começo deste README.
 
 Para voltar ao estado inicial antes de apresentar, reinicie o serviço pelo painel do Render (**Restart service**) ou faça um novo deploy.
+
+Para ligar o painel de administração no serviço que já existe: entre no site com a sua conta Google e anote o apelido que aparece no **Perfil**. No painel do Render, abra o serviço `circuitcrash` → **Environment** → **Add Environment Variable**, crie `ADMIN_USUARIO` com esse apelido e salve escolhendo a opção que faz o deploy. Depois do deploy, entre de novo com o Google e abra `/admin`. Para conferir que está protegido, abra `/admin` numa janela anônima: deve aparecer "Acesso restrito".
 
 ## Qualidade
 ```powershell
@@ -176,7 +194,7 @@ Funcionalidades planejadas em 05/10 que ficaram para depois da entrega por falta
 | --- | --- | --- | --- |
 | 2 | **Cartas especiais** | As três cartas que a tela de regras já descreve: **Isolante** (bloqueia uma casa vazia), **Ponte** (passa por cima de outro circuito) e **Curto** (remove uma peça adversária que não encosta numa base), uma de cada por jogador, com a regra de não girar a mesma peça duas rodadas seguidas | Regras do tabuleiro em `domain/tabuleiro.py` e a tela da partida |
 | 4 | **Missões e conquistas com progresso real** | As missões do dia e as conquistas avançam com as partidas jogadas, renovam a cada dia e pagam a recompensa em Fagulhas ao serem concluídas, respeitando o limite diário | Tabelas `missoes`, `progresso_missoes`, `conquistas` e `progresso_conquistas` (spec 002) e as partidas gravadas (spec 006) |
-| 5 | **Painel de administração** | Telas para cadastrar e editar avatares, missões e jogadores, com validação no servidor, acessíveis só para administradores | Login com Google (spec 008), que permite definir os administradores pelo e-mail |
+| 5 | **Painel de administração** (primeira versão pronta, spec 015) | Falta: telas para cadastrar e editar avatares, missões e jogadores, e definir os administradores pelo e-mail do Google em vez do apelido | O painel `/admin` com números, jogadores e ajuste de Fagulhas (spec 015) e o login com Google (spec 008) |
 | 6 | **Campeonatos** | Inscrição, chaves e tabela de classificação, com os avatares exclusivos como prêmio para os campeões | Partidas gravadas com colocação e pontos (spec 006) e os avatares exclusivos da loja |
 
 Hoje, na partida de demonstração, as cartas especiais aparecem só na tela de regras, e as missões e conquistas do perfil mostram o progresso dos dados de exemplo.

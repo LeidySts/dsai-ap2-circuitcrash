@@ -30,3 +30,6 @@ services:
       # Atrás do proxy do Render o servidor enxerga http; o retorno precisa ser o endereço https cadastrado no Google.
       - key: GOOGLE_REDIRECT_URI
         value: https://circuitcrash.onrender.com/auth/google/retorno
+      # Painel /admin (spec 015): apelido do administrador, digitado no painel do Render. Vazio = ninguém entra.
+      - key: ADMIN_USUARIO
+        sync: false

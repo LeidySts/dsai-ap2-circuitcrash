@@ -34,6 +34,8 @@ Cada tarefa vira uma branch, um PR e commits pequenos, com os trailers Agent:, S
   - Duplicação: **0,32%** (23 de 7.205 linhas) com `npx jscpd@4.0.5 src tests --threshold 5`. Os 3 trechos repetidos são anteriores à spec 015 (testes do MCP, `inicio.html`/`perfil.html` e `loja.py`); nenhum está nos arquivos do painel.
   - Segredos: **nenhum**, com `gitleaks git --redact` 8.21.2 (executável oficial das releases do GitHub, checksum conferido), nos commits da spec 015 (`--log-opts=882ecda..HEAD`, 12 commits sem os merges) e no histórico inteiro (`--log-opts=--all`, 103 commits).
 - [ ] T010 README (painel pronto e a variável `ADMIN_USUARIO`) e Render com `ADMIN_USUARIO` definida.
+  - Feito: README com a seção "Painel de administração" (como ligar no computador e no Render, e a limitação da proteção só pelo apelido), o passo a passo do Render e a linha 5 de "Próximos passos" com o que ainda falta; `ADMIN_USUARIO` no `.env.example` e no `render.yaml` (`sync: false`, o valor é digitado no painel do Render).
+  - Falta: definir `ADMIN_USUARIO` no Render com o apelido da conta Google da administradora e conferir, depois do deploy, que `/admin` abre para ela e mostra "Acesso restrito" numa janela anônima.
 
 ## Dependências
 
