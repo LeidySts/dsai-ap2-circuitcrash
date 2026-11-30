@@ -1,36 +1,20 @@
 """Página de cada campeonato com a classificação, e os links (spec 016, T009), na memória e no SQL."""
 
-from collections.abc import Iterator
 from datetime import date, datetime
-from pathlib import Path
 
 import pytest
 from starlette.testclient import TestClient
 
 from circuitcrash.app import criar_app
-from circuitcrash.dados.carga import carregar_exemplo
-from circuitcrash.dados.memoria import RepositorioMemoria
 from circuitcrash.dados.repositorio import Repositorio
 from circuitcrash.domain.campeonato import Campeonato, criar_campeonato
 from circuitcrash.domain.modelos import ResultadoPartida, TipoPartida
-from conftest import AGORA, HOJE, abrir_repo_sql, url_sqlite
+from conftest import HOJE, texto_do_aviso
 
 # Período de 01/10 a HOJE (04/10/2026); as partidas são gravadas em AGORA (04/10, 12:00).
 COPA = criar_campeonato("Copa de Outubro", date(2026, 10, 1), HOJE)
 FUTURA = criar_campeonato("Copa de Dezembro", date(2026, 12, 1), date(2026, 12, 7), vagas=4)
 INSCREVEU = datetime(2026, 9, 20, 10, 0)
-
-
-@pytest.fixture(params=["memoria", "sql"])
-def repo(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Repositorio]:
-    if request.param == "memoria":
-        yield RepositorioMemoria(agora=lambda: AGORA)
-        return
-    url = url_sqlite(tmp_path)
-    carregar_exemplo(url, hoje=HOJE)
-    sql = abrir_repo_sql(url)
-    yield sql
-    sql.fechar()
 
 
 @pytest.fixture
@@ -68,11 +52,6 @@ def _copa_com_tabela(repo: Repositorio) -> int:
 def _tabela(html: str) -> str:
     inicio = html.index('id="classificacao"')
     return html[inicio : html.index("</section>", inicio)]
-
-
-def _aviso(html: str) -> str:
-    inicio = html.index('class="aviso')
-    return html[inicio : html.index("</div>", inicio)]
 
 
 # ---------- a página ----------
@@ -143,7 +122,7 @@ def test_inscricao_pela_pagina_volta_para_ela_com_aviso(cliente: TestClient, rep
     )
     assert resposta.status_code == 303 and resposta.headers["location"] == f"/campeonatos/{futura}"
     pagina = cliente.get(f"/campeonatos/{futura}").text
-    assert "Você se inscreveu em Copa de Dezembro." in _aviso(pagina)
+    assert "Você se inscreveu em Copa de Dezembro." in texto_do_aviso(pagina)
     assert "Você está inscrito" in pagina
 
 

@@ -1,47 +1,20 @@
 """Campeonatos no painel /admin (spec 016, T007: CT-03, CT-12 a CT-14), na memória e no SQL."""
 
-from collections.abc import Iterator
 from datetime import date, datetime
-from pathlib import Path
 
 import pytest
 from starlette.testclient import TestClient
 
 from circuitcrash.app import criar_app
-from circuitcrash.dados.carga import carregar_exemplo
-from circuitcrash.dados.memoria import RepositorioMemoria
 from circuitcrash.dados.repositorio import Repositorio
 from circuitcrash.domain.campeonato import criar_campeonato
 from circuitcrash.domain.modelos import ResultadoPartida, TipoPartida
-from conftest import AGORA, HOJE, abrir_repo_sql, url_sqlite
+from conftest import HOJE, Calendario, texto_do_aviso
 
 ADMIN = "luma_dev"  # apelido do "novato", um dos dois perfis de demonstração
 # O campeonato de teste vai de 01/10 a HOJE (04/10/2026); as partidas são gravadas em AGORA (04/10, 12:00).
 COPA = criar_campeonato("Copa de Outubro", date(2026, 10, 1), HOJE)
 DEPOIS_DO_FIM = date(2026, 10, 5)
-
-
-@pytest.fixture(params=["memoria", "sql"])
-def repo(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Repositorio]:
-    """Memória e SQL com a mesma hora fixa (AGORA) para as partidas gravadas."""
-    if request.param == "memoria":
-        yield RepositorioMemoria(agora=lambda: AGORA)
-        return
-    url = url_sqlite(tmp_path)
-    carregar_exemplo(url, hoje=HOJE)
-    sql = abrir_repo_sql(url)
-    yield sql
-    sql.fechar()
-
-
-class Calendario:
-    """O dia de "hoje" do app, que o teste muda à mão."""
-
-    def __init__(self, dia: date) -> None:
-        self.dia = dia
-
-    def __call__(self) -> date:
-        return self.dia
 
 
 @pytest.fixture
@@ -57,11 +30,6 @@ def cliente(repo: Repositorio, calendario: Calendario, monkeypatch: pytest.Monke
 
 def _entrar_como_admin(cliente: TestClient) -> None:
     cliente.post("/jogador", data={"jogador_id": "novato"})
-
-
-def _aviso(html: str) -> str:
-    inicio = html.index('class="aviso')
-    return html[inicio : html.index("</div>", inicio)]
 
 
 def _secao(html: str) -> str:
@@ -121,7 +89,7 @@ def test_admin_cria_um_campeonato(cliente: TestClient, repo: Repositorio) -> Non
 def test_campeonato_criado_aparece_com_aviso(cliente: TestClient) -> None:
     _entrar_como_admin(cliente)
     resposta = cliente.post("/admin/campeonatos", data=FORMULARIO)
-    aviso = _aviso(resposta.text)
+    aviso = texto_do_aviso(resposta.text)
     assert "erro" not in aviso and "Copa de Dezembro" in aviso
     secao = _secao(resposta.text)
     assert "Copa de Dezembro" in secao and "01/12/2026" in secao and "07/12/2026" in secao
@@ -143,7 +111,7 @@ def test_dados_invalidos_sao_recusados_e_nada_e_criado(
     # CT-02
     _entrar_como_admin(cliente)
     resposta = cliente.post("/admin/campeonatos", data={**FORMULARIO, campo: valor})
-    aviso = _aviso(resposta.text)
+    aviso = texto_do_aviso(resposta.text)
     assert "erro" in aviso and mensagem in aviso
     assert repo.listar_campeonatos() == []
 
@@ -175,7 +143,7 @@ def test_encerramento_mostra_os_premiados_e_o_estado(cliente: TestClient, repo: 
     copa = _criar_com_partidas(repo)
     _entrar_como_admin(cliente)
     resposta = cliente.post(f"/admin/campeonatos/{copa}/encerrar")
-    aviso = _aviso(resposta.text)
+    aviso = texto_do_aviso(resposta.text)
     assert "erro" not in aviso
     assert "kai_k" in aviso and "lia.ohm" in aviso and "ninacircuit" in aviso and "Coroa" in aviso
     secao = _secao(resposta.text)
@@ -212,7 +180,7 @@ def test_nao_encerra_antes_do_dia_seguinte_ao_fim(
     calendario.dia = HOJE
     copa = _criar_com_partidas(repo)
     _entrar_como_admin(cliente)
-    aviso = _aviso(cliente.post(f"/admin/campeonatos/{copa}/encerrar").text)
+    aviso = texto_do_aviso(cliente.post(f"/admin/campeonatos/{copa}/encerrar").text)
     assert "erro" in aviso and "só pode ser encerrado depois do dia do fim" in aviso
     salvo = repo.obter_campeonato(copa)
     assert salvo is not None and salvo.encerrado is False
@@ -225,14 +193,14 @@ def test_encerrar_duas_vezes_nao_paga_de_novo(cliente: TestClient, repo: Reposit
     _entrar_como_admin(cliente)
     cliente.post(f"/admin/campeonatos/{copa}/encerrar")
     depois_do_primeiro = _saldo(repo, "kai")
-    aviso = _aviso(cliente.post(f"/admin/campeonatos/{copa}/encerrar").text)
+    aviso = texto_do_aviso(cliente.post(f"/admin/campeonatos/{copa}/encerrar").text)
     assert "erro" in aviso and "Este campeonato já foi encerrado." in aviso
     assert _saldo(repo, "kai") == depois_do_primeiro
 
 
 def test_encerrar_campeonato_inexistente(cliente: TestClient) -> None:
     _entrar_como_admin(cliente)
-    aviso = _aviso(cliente.post("/admin/campeonatos/999/encerrar").text)
+    aviso = texto_do_aviso(cliente.post("/admin/campeonatos/999/encerrar").text)
     assert "erro" in aviso and "Campeonato não encontrado." in aviso
 
 
@@ -241,7 +209,7 @@ def test_encerrar_sem_ninguem_que_jogou(cliente: TestClient, repo: Repositorio) 
     assert copa.id is not None
     repo.inscrever(copa.id, "kai", datetime(2026, 9, 20, 10, 0))
     _entrar_como_admin(cliente)
-    aviso = _aviso(cliente.post(f"/admin/campeonatos/{copa.id}/encerrar").text)
+    aviso = texto_do_aviso(cliente.post(f"/admin/campeonatos/{copa.id}/encerrar").text)
     assert "erro" not in aviso and "ninguém jogou" in aviso
     salvo = repo.obter_campeonato(copa.id)
     assert salvo is not None and salvo.encerrado is True
