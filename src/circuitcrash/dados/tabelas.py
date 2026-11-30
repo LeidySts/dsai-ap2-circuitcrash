@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import CheckConstraint, Date, DateTime, Engine, ForeignKey, MetaData, String, Text, event
+from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, Engine, ForeignKey, MetaData, String, Text, event
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 # Nomes previsíveis para as restrições, para as migrações funcionarem igual no SQLite e no PostgreSQL.
@@ -144,4 +144,30 @@ class TabelaAcaoAdmin(Base):
     admin: Mapped[str] = mapped_column(String(40))
     jogador_id: Mapped[str] = mapped_column(ForeignKey("jogadores.id", ondelete="CASCADE"))
     valor: Mapped[int]
+    quando: Mapped[datetime] = mapped_column(DateTime)
+
+
+# Campeonatos (spec 016). As regras ficam em domain/campeonato.py; as restrições repetem os limites.
+class TabelaCampeonato(Base):
+    __tablename__ = "campeonatos"
+    __table_args__ = (
+        CheckConstraint("vagas BETWEEN 2 AND 16", name="vagas"),
+        CheckConstraint("partidas_que_contam BETWEEN 1 AND 10", name="partidas_que_contam"),
+        CheckConstraint("fim >= inicio", name="periodo"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    nome: Mapped[str] = mapped_column(Text)
+    inicio: Mapped[date] = mapped_column(Date)
+    fim: Mapped[date] = mapped_column(Date)
+    partidas_que_contam: Mapped[int]
+    vagas: Mapped[int]
+    encerrado: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class TabelaInscricaoCampeonato(Base):
+    __tablename__ = "inscricoes_campeonato"
+
+    campeonato_id: Mapped[int] = mapped_column(ForeignKey("campeonatos.id", ondelete="CASCADE"), primary_key=True)
+    jogador_id: Mapped[str] = mapped_column(ForeignKey("jogadores.id", ondelete="CASCADE"), primary_key=True)
     quando: Mapped[datetime] = mapped_column(DateTime)

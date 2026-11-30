@@ -20,7 +20,9 @@ from circuitcrash.dados import memoria
 from circuitcrash.dados.config import carregar_env, normalizar_url, url_do_banco
 from circuitcrash.dados.tabelas import (
     TabelaAvatar,
+    TabelaCampeonato,
     TabelaConquista,
+    TabelaInscricaoCampeonato,
     TabelaInventario,
     TabelaJogador,
     TabelaMissao,
@@ -34,6 +36,8 @@ RAIZ = Path(__file__).resolve().parents[3]
 
 # Ordem de remoção que respeita as chaves estrangeiras.
 TABELAS_PARA_APAGAR = (
+    TabelaInscricaoCampeonato,
+    TabelaCampeonato,
     TabelaProgressoMissao,
     TabelaProgressoConquista,
     TabelaParticipacao,
