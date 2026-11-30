@@ -10,7 +10,7 @@ import contextlib
 import os
 import secrets
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -27,7 +27,7 @@ from starlette.templating import Jinja2Templates
 from circuitcrash.dados.config import url_do_banco
 from circuitcrash.dados.fabrica import criar_repositorio
 from circuitcrash.dados.repositorio import Repositorio
-from circuitcrash.domain import admin, conta, economia, loja, tabuleiro
+from circuitcrash.domain import admin, campeonato, conta, economia, loja, tabuleiro
 from circuitcrash.domain.economia import LIMITE_DIARIO_FAGULHAS, RECOMPENSA_COLOCACAO
 from circuitcrash.domain.modelos import PRECOS, Jogador, Raridade, ResultadoPartida
 from circuitcrash.login import google
@@ -224,6 +224,7 @@ async def painel_admin(request: Request) -> Response:
         jogadores=jogadores,
         acoes=repo.acoes_admin(),
         apelidos={j.id: j.apelido for j in jogadores},
+        campeonatos=[(c, len(repo.inscricoes(c.id))) for c in repo.listar_campeonatos() if c.id is not None],
     )
 
 
@@ -243,6 +244,58 @@ async def ajuste_admin(request: Request) -> Response:
         _avisar(request, False, str(erro))
     else:
         _avisar(request, True, f"Fagulhas de {alvo.apelido} ajustadas em {valor:+d}. Novo saldo: {novo_saldo}.")
+    return RedirectResponse("/admin", status_code=303)
+
+
+async def criar_campeonato_admin(request: Request) -> Response:
+    """Cria um campeonato pelo painel (spec 016, FR-001 e FR-006)."""
+    if not _eh_admin(request):
+        return _acesso_restrito(request)
+    form = await request.form()
+    campos = [str(form.get(nome, "")) for nome in ("nome", "inicio", "fim", "partidas", "vagas")]
+    try:
+        novo = campeonato.ler_campeonato(*campos)
+    except ValueError as erro:
+        _avisar(request, False, str(erro))
+    else:
+        _repo(request).criar_campeonato(novo)
+        _avisar(request, True, f"Campeonato {novo.nome} criado.")
+    return RedirectResponse("/admin", status_code=303)
+
+
+def _texto_dos_premios(premios: list[campeonato.Premio], apelidos: dict[str, str]) -> str:
+    partes = [
+        f"{apelidos.get(p.jogador_id, p.jogador_id)} {p.fagulhas} Fagulhas" + (" e a Coroa" if p.coroa else "")
+        for p in premios
+    ]
+    return "Prêmios: " + "; ".join(partes) + "."
+
+
+async def encerrar_campeonato_admin(request: Request) -> Response:
+    """Encerra o campeonato e paga os prêmios uma vez só (spec 016, FR-004 e FR-006)."""
+    if not _eh_admin(request):
+        return _acesso_restrito(request)
+    repo = _repo(request)
+    campeonato_id: int = request.path_params["campeonato_id"]
+    atual = repo.obter_campeonato(campeonato_id)
+    try:
+        if atual is None:
+            raise ValueError("Campeonato não encontrado.")
+        campeonato.validar_encerramento(atual, request.app.state.hoje())
+        inscritos = [i.jogador_id for i in repo.inscricoes(campeonato_id)]
+        tabela = campeonato.classificacao(
+            atual, repo.inscricoes(campeonato_id), repo.partidas_no_periodo(inscritos, atual.inicio, atual.fim)
+        )
+        ja_tem_coroa = [j for j in inscritos if campeonato.AVATAR_CAMPEAO in repo.inventario(j)]
+        premios = campeonato.premios(tabela, ja_tem_coroa)
+        if not repo.encerrar_campeonato(campeonato_id, premios):
+            raise ValueError("Este campeonato já foi encerrado.")
+    except ValueError as erro:
+        _avisar(request, False, str(erro))
+    else:
+        apelidos = {j.id: j.apelido for j in repo.listar_jogadores()}
+        resultado = _texto_dos_premios(premios, apelidos) if premios else "Como ninguém jogou, não houve prêmios."
+        _avisar(request, True, f"Campeonato {atual.nome} encerrado. {resultado}")
     return RedirectResponse("/admin", status_code=303)
 
 
@@ -460,6 +513,7 @@ def criar_app(
     repo: Repositorio | None = None,
     google_config: google.ConfigGoogle | None = None,
     trocar_codigo: google.TrocarCodigo | None = None,
+    hoje: Callable[[], date] | None = None,
 ) -> Starlette:
     rotas = [
         Route("/", inicio),
@@ -478,6 +532,8 @@ def criar_app(
         Route("/regras", regras),
         Route("/admin", painel_admin),
         Route("/admin/ajuste", ajuste_admin, methods=["POST"]),
+        Route("/admin/campeonatos", criar_campeonato_admin, methods=["POST"]),
+        Route("/admin/campeonatos/{campeonato_id:int}/encerrar", encerrar_campeonato_admin, methods=["POST"]),
         Route("/jogador", trocar_jogador, methods=["POST"]),
         Route("/entrar", entrar),
         Route("/auth/google/retorno", retorno_google, name="retorno_google"),
@@ -510,6 +566,8 @@ def criar_app(
     app.state.trocar_codigo = trocar_codigo or google.trocar_codigo
     # Painel /admin (spec 015): apelido do administrador; vazia, ninguém entra.
     app.state.admin_usuario = os.environ.get("ADMIN_USUARIO")
+    # Dia de "hoje" para as regras com data (spec 016); os testes passam um dia fixo.
+    app.state.hoje = hoje or date.today
     return app
 
 
