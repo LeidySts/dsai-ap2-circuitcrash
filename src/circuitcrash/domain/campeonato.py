@@ -7,6 +7,7 @@ import re
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
+from enum import Enum
 
 VAGAS_MIN = 2
 VAGAS_MAX = 16
@@ -47,6 +48,28 @@ def criar_campeonato(
     if not PARTIDAS_MIN <= partidas_que_contam <= PARTIDAS_MAX:
         raise ValueError(f"Contam de {PARTIDAS_MIN} a {PARTIDAS_MAX} partidas por jogador.")
     return Campeonato(nome_limpo, inicio, fim, partidas_que_contam, vagas)
+
+
+class EstadoCampeonato(Enum):
+    INSCRICOES_ABERTAS = "Inscrições abertas"
+    EM_ANDAMENTO = "Em andamento"
+    AGUARDANDO_ENCERRAMENTO = "Aguardando encerramento"
+    ENCERRADO = "Encerrado"
+
+    @property
+    def texto(self) -> str:
+        return self.value
+
+
+def estado(campeonato: Campeonato, hoje: date) -> EstadoCampeonato:
+    """Inscrições até o dia anterior ao início; partidas do início ao fim; depois, à espera do admin."""
+    if campeonato.encerrado:
+        return EstadoCampeonato.ENCERRADO
+    if hoje < campeonato.inicio:
+        return EstadoCampeonato.INSCRICOES_ABERTAS
+    if hoje <= campeonato.fim:
+        return EstadoCampeonato.EM_ANDAMENTO
+    return EstadoCampeonato.AGUARDANDO_ENCERRAMENTO
 
 
 def _inteiro_ou_padrao(texto: str, padrao: int) -> int:

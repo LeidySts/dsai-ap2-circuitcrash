@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block titulo %}Campeonatos · CircuitCrash{% endblock %}
+{% block conteudo %}
+<div class="campeonatos">
+  <h1>Campeonatos</h1>
+  <p class="suave">Inscreva-se antes do início. Durante o campeonato, as suas primeiras partidas somam pontos na tabela, e o pódio ganha Fagulhas; o campeão leva a Coroa.</p>
+  {% if itens %}
+  <ul class="lista-campeonatos">
+    {% for item in itens %}
+    {% set c = item.campeonato %}
+    <li class="painel" id="campeonato-{{ c.id }}">
+      <div>
+        <strong>{{ c.nome }}</strong>
+        <span class="suave">{{ c.inicio.strftime("%d/%m/%Y") }} a {{ c.fim.strftime("%d/%m/%Y") }} · {{ item.inscritos }} de {{ c.vagas }} inscritos · {{ c.partidas_que_contam }} partidas contam</span>
+        <span class="estado">{{ item.estado.texto }}</span>
+      </div>
+      {% if item.inscrito %}
+      <span class="suave">Você está inscrito</span>
+      {% elif item.estado == abertas and item.inscritos >= c.vagas %}
+      <span class="suave">Vagas esgotadas</span>
+      {% elif item.estado == abertas %}
+      <form method="post" action="/campeonatos/{{ c.id }}/inscrever">
+        <button class="botao pequeno" type="submit">Inscrever-me</button>
+      </form>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="suave">Nenhum campeonato ainda.</p>
+  {% endif %}
+</div>
+{% endblock %}
