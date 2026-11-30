@@ -283,65 +283,115 @@ def girar_selecionada(estado: EstadoPartida) -> None:
         estado.mensagem = "Peça girada. Agora escolha onde colocar."
 
 
+def _nome(jogador: int) -> str:
+    return JOGADORES_DEMO[jogador].nome
+
+
+def _fora_da_vez(estado: EstadoPartida, jogador: int) -> bool:
+    """Recusa (e devolve True) quando não é a vez deste jogador."""
+    if jogador == estado.vez:
+        return False
+    _recusar(estado, f"Não é a vez de {_nome(jogador)}.")
+    return True
+
+
 def _fim_do_turno(estado: EstadoPartida, texto: str) -> None:
+    """Passa a vez ao próximo participante; a rodada avança quando a vez volta ao primeiro."""
     estado.historico.insert(0, texto)
     estado.historico = estado.historico[:6]
-    estado.rodada += 1
+    seguinte = (estado.participantes.index(estado.vez) + 1) % len(estado.participantes)
+    estado.vez = estado.participantes[seguinte]
+    if seguinte == 0:
+        estado.rodada += 1
     if estado.terminou:
-        _, energizado, _ = circuito_do_jogador(estado, 0)
-        if energizado:
-            estado.pontos[0] += BONUS_ENERGIZADO
+        for jogador in estado.participantes:
+            _, energizado, _ = circuito_do_jogador(estado, jogador)
+            if energizado:
+                estado.pontos[jogador] += BONUS_ENERGIZADO
         estado.mensagem = "Fim de partida!"
     estado.erro = False
 
 
-def jogar_na_casa(estado: EstadoPartida, linha: int, coluna: int) -> bool:
-    """Ação do jogador 0 numa casa: coloca a peça selecionada (casa vazia) ou gira uma peça.
-
-    Retorna True quando a jogada foi aceita.
-    """
-    if estado.terminou:
-        return False
-    if not _dentro(linha, coluna):
-        return _recusar(estado, "Casa fora do tabuleiro.")
+def _girar_do_tabuleiro(estado: EstadoPartida, jogador: int, linha: int, coluna: int) -> bool:
     casa = estado.casa(linha, coluna)
-
-    if casa.tipo is TipoCasa.PECA:
-        casa.saidas = girar(casa.saidas)
-        eventos = recalcular(estado)
-        dono = JOGADORES_DEMO[casa.dono].nome if casa.dono is not None else "?"
-        texto = "Você girou a sua peça" if casa.dono == 0 else f"Você girou uma peça de {dono}"
-        estado.mensagem = "; ".join(eventos) if eventos else texto + "."
-        _fim_do_turno(estado, texto)
-        return True
-
-    if casa.tipo is not TipoCasa.VAZIA:
-        return _recusar(estado, "Essa casa não aceita peças.")
-    if not estado.mao:
-        return _recusar(estado, "Sua mão está vazia.")
-
-    peca = estado.mao[estado.selecionada]
-    if not _encosta_no_circuito(estado, linha, coluna, peca.saidas):
-        return _recusar(estado, "A peça precisa se ligar ao seu circuito. Gire-a ou escolha outra casa.")
-
-    _colocar(estado, linha, coluna, peca.saidas, 0)
-    estado.mao.pop(estado.selecionada)
-    estado.mao.append(_sortear_peca(estado.sorteio))
-    estado.selecionada = min(estado.selecionada, len(estado.mao) - 1)
+    casa.saidas = girar(casa.saidas)
     eventos = recalcular(estado)
-    estado.mensagem = "; ".join(eventos) if eventos else "Peça colocada."
-    _fim_do_turno(estado, f"Você colocou uma {NOMES_FORMATO[peca.formato].lower()}")
+    if casa.dono == jogador:
+        texto = "Você girou a sua peça" if jogador == 0 else f"{_nome(jogador)} girou a própria peça"
+    else:
+        dono = _nome(casa.dono) if casa.dono is not None else "?"
+        texto = f"{_nome(jogador)} girou uma peça de {dono}"
+    estado.mensagem = "; ".join(eventos) if eventos else texto + "."
+    _fim_do_turno(estado, texto)
     return True
 
 
-def passar(estado: EstadoPartida) -> None:
-    if not estado.terminou:
-        estado.mensagem = "Você passou a vez."
-        _fim_do_turno(estado, "Você passou a vez")
+def jogar_na_casa(estado: EstadoPartida, linha: int, coluna: int, jogador: int = 0) -> bool:
+    """Ação de um jogador numa casa: gira uma peça do tabuleiro ou coloca uma peça da mão.
+
+    O "Você" coloca a peça selecionada; os outros, a primeira da mão. Retorna True quando a
+    jogada foi aceita.
+    """
+    if estado.terminou or _fora_da_vez(estado, jogador):
+        return False
+    if not _dentro(linha, coluna):
+        return _recusar(estado, "Casa fora do tabuleiro.")
+    if estado.casa(linha, coluna).tipo is TipoCasa.PECA:
+        return _girar_do_tabuleiro(estado, jogador, linha, coluna)
+    return colocar_peca(estado, jogador, estado.selecionada if jogador == 0 else 0, linha, coluna)
 
 
-def _encosta_no_circuito(estado: EstadoPartida, linha: int, coluna: int, saidas: str) -> bool:
-    circuito, _, _ = circuito_do_jogador(estado, 0)
+def _giros(formato: str) -> set[str]:
+    return {girar(FORMATOS[formato], vezes) for vezes in range(4)}
+
+
+def colocar_peca(
+    estado: EstadoPartida, jogador: int, indice: int, linha: int, coluna: int, saidas: str | None = None
+) -> bool:
+    """Coloca a peça `indice` da mão do jogador numa casa vazia, ligada ao circuito dele.
+
+    `saidas` escolhe a posição da peça (um dos giros dela); sem ela, vale a posição da mão.
+    Retorna True quando a jogada foi aceita.
+    """
+    if estado.terminou or _fora_da_vez(estado, jogador):
+        return False
+    if not _dentro(linha, coluna):
+        return _recusar(estado, "Casa fora do tabuleiro.")
+    if estado.casa(linha, coluna).tipo is not TipoCasa.VAZIA:
+        return _recusar(estado, "Essa casa não aceita peças.")
+    mao = estado.maos[jogador]
+    if not mao:
+        return _recusar(estado, "Sua mão está vazia.")
+    if not 0 <= indice < len(mao):
+        return _recusar(estado, "Essa peça não está na mão.")
+    peca = mao[indice]
+    if saidas is None:
+        saidas = peca.saidas
+    elif saidas not in _giros(peca.formato):
+        return _recusar(estado, "Essa peça não tem essas saídas.")
+    if not _encosta_no_circuito(estado, jogador, linha, coluna, saidas):
+        return _recusar(estado, "A peça precisa se ligar ao seu circuito. Gire-a ou escolha outra casa.")
+
+    _colocar(estado, linha, coluna, saidas, jogador)
+    mao.pop(indice)
+    mao.append(_sortear_peca(estado.sorteio))
+    if jogador == 0:
+        estado.selecionada = min(estado.selecionada, len(mao) - 1)
+    eventos = recalcular(estado)
+    estado.mensagem = "; ".join(eventos) if eventos else "Peça colocada."
+    _fim_do_turno(estado, f"{_nome(jogador)} colocou uma {NOMES_FORMATO[peca.formato].lower()}")
+    return True
+
+
+def passar(estado: EstadoPartida, jogador: int = 0) -> None:
+    if estado.terminou or _fora_da_vez(estado, jogador):
+        return
+    estado.mensagem = f"{_nome(jogador)} passou a vez."
+    _fim_do_turno(estado, f"{_nome(jogador)} passou a vez")
+
+
+def _encosta_no_circuito(estado: EstadoPartida, jogador: int, linha: int, coluna: int, saidas: str) -> bool:
+    circuito, _, _ = circuito_do_jogador(estado, jogador)
     for d in saidas:
         dl, dc = DIRECOES[d]
         nl, nc = linha + dl, coluna + dc
@@ -364,6 +414,8 @@ def classificacao(estado: EstadoPartida) -> list[tuple[int, Jogador, int]]:
 
 def usar_isolante(estado: EstadoPartida, jogador: int, linha: int, coluna: int) -> None:
     """Carta Isolante: bloqueia uma casa vazia até o fim da partida."""
+    if _fora_da_vez(estado, jogador):
+        return
     if "isolante" not in estado.cartas[jogador]:
         estado.mensagem = "Você já usou a carta Isolante."
         estado.erro = True
@@ -380,6 +432,8 @@ def usar_isolante(estado: EstadoPartida, jogador: int, linha: int, coluna: int) 
 
 def usar_curto(estado: EstadoPartida, jogador: int, linha: int, coluna: int) -> None:
     """Carta Curto: remove uma peça de adversário que não encosta numa base."""
+    if _fora_da_vez(estado, jogador):
+        return
     estado.erro = True
     if "curto" not in estado.cartas[jogador]:
         estado.mensagem = "Você já usou a carta Curto."
@@ -404,6 +458,8 @@ def usar_curto(estado: EstadoPartida, jogador: int, linha: int, coluna: int) -> 
 
 def usar_ponte(estado: EstadoPartida, jogador: int, linha: int, coluna: int, direcao: str) -> None:
     """Carta Ponte: liga uma peça sua, por cima de uma peça adversária, a uma casa vazia."""
+    if _fora_da_vez(estado, jogador):
+        return
     estado.erro = True
     if "ponte" not in estado.cartas[jogador]:
         estado.mensagem = "Você já usou a carta Ponte."
