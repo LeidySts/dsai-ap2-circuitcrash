@@ -13,9 +13,11 @@ Siga as instruções de @AGENTS.md.
 
   ```
   Agent: Claude Code
-  Spec: SPEC/2026-11-26-painel-administracao.md
+  Spec: <caminho da spec da mudança>
   Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
   ```
+
+- O `Spec:` indica a spec que a mudança cumpre, com o caminho a partir da raiz. Exemplos: `Spec: SPEC/2026-11-26-painel-administracao.md` para o painel e `Spec: SPEC/2026-11-29-campeonatos.md` para os campeonatos. Se a mudança não for de nenhuma spec (configuração, regras do projeto, correção geral), escreva `Spec: nenhuma`.
 
 ## TDD
 - Escreva o teste primeiro, rode e mostre que ele falha. Só depois escreva o código.
