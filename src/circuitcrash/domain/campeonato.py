@@ -3,9 +3,9 @@
 Python puro: sem banco, rede nem relógio. As datas entram como parâmetro.
 """
 
-from collections.abc import Collection
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 
 VAGAS_MIN = 2
 VAGAS_MAX = 16
@@ -56,3 +56,69 @@ def validar_inscricao(campeonato: Campeonato, inscritos: Collection[str], jogado
         raise ValueError("Inscrições encerradas.")
     if len(inscritos) >= campeonato.vagas:
         raise ValueError("Inscrições esgotadas.")
+
+
+@dataclass(frozen=True)
+class Inscricao:
+    jogador_id: str
+    quando: datetime
+
+
+@dataclass(frozen=True)
+class PartidaDoCampeonato:
+    """Uma partida gravada (spec 006) de um jogador, com a hora em que terminou."""
+
+    jogador_id: str
+    terminada_em: datetime
+    colocacao: int
+    pontos: int
+
+
+@dataclass(frozen=True)
+class LinhaClassificacao:
+    posicao: int
+    jogador_id: str
+    partidas: int
+    pontos: int
+    vitorias: int
+
+
+def classificacao(
+    campeonato: Campeonato,
+    inscricoes: Sequence[Inscricao],
+    partidas: Iterable[PartidaDoCampeonato],
+) -> list[LinhaClassificacao]:
+    """Tabela do campeonato: todos os inscritos, do maior total de pontos para o menor.
+
+    Contam as primeiras partidas de cada inscrito, pela hora de término, entre 00:00
+    do início e 23:59 do fim, até partidas_que_contam. Desempate: mais 1º lugares
+    nessas partidas; depois, quem se inscreveu antes.
+    """
+    inscrito_em: dict[str, datetime] = {}
+    for inscricao in inscricoes:
+        inscrito_em.setdefault(inscricao.jogador_id, inscricao.quando)
+
+    no_periodo = sorted(
+        (
+            p
+            for p in partidas
+            if p.jogador_id in inscrito_em and campeonato.inicio <= p.terminada_em.date() <= campeonato.fim
+        ),
+        key=lambda p: p.terminada_em,
+    )
+    contadas: dict[str, list[PartidaDoCampeonato]] = {jogador_id: [] for jogador_id in inscrito_em}
+    for p in no_periodo:
+        if len(contadas[p.jogador_id]) < campeonato.partidas_que_contam:
+            contadas[p.jogador_id].append(p)
+
+    def pontos(jogador_id: str) -> int:
+        return sum(p.pontos for p in contadas[jogador_id])
+
+    def vitorias(jogador_id: str) -> int:
+        return sum(1 for p in contadas[jogador_id] if p.colocacao == 1)
+
+    ordem = sorted(inscrito_em, key=lambda j: (-pontos(j), -vitorias(j), inscrito_em[j]))
+    return [
+        LinhaClassificacao(posicao, jogador_id, len(contadas[jogador_id]), pontos(jogador_id), vitorias(jogador_id))
+        for posicao, jogador_id in enumerate(ordem, start=1)
+    ]
