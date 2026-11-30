@@ -1,43 +1,17 @@
 """Página pública /campeonatos: lista e inscrição (spec 016, T008: CT-04 a CT-07), na memória e no SQL."""
 
-from collections.abc import Iterator
 from datetime import date, datetime
-from pathlib import Path
 
 import pytest
 from starlette.testclient import TestClient
 
 from circuitcrash.app import criar_app
-from circuitcrash.dados.carga import carregar_exemplo
-from circuitcrash.dados.memoria import RepositorioMemoria
 from circuitcrash.dados.repositorio import Repositorio
 from circuitcrash.domain.campeonato import Campeonato, criar_campeonato
-from conftest import AGORA, HOJE, abrir_repo_sql, url_sqlite
+from conftest import Calendario, texto_do_aviso
 
 COPA = criar_campeonato("Copa de Dezembro", date(2026, 12, 1), date(2026, 12, 7), vagas=4)
 ANTES = date(2026, 11, 20)  # inscrições abertas
-
-
-@pytest.fixture(params=["memoria", "sql"])
-def repo(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Repositorio]:
-    if request.param == "memoria":
-        yield RepositorioMemoria(agora=lambda: AGORA)
-        return
-    url = url_sqlite(tmp_path)
-    carregar_exemplo(url, hoje=HOJE)
-    sql = abrir_repo_sql(url)
-    yield sql
-    sql.fechar()
-
-
-class Calendario:
-    """O dia de "hoje" do app, que o teste muda à mão."""
-
-    def __init__(self, dia: date) -> None:
-        self.dia = dia
-
-    def __call__(self) -> date:
-        return self.dia
 
 
 @pytest.fixture
@@ -54,11 +28,6 @@ def _criar(repo: Repositorio, campeonato: Campeonato = COPA) -> int:
     salvo = repo.criar_campeonato(campeonato)
     assert salvo.id is not None
     return salvo.id
-
-
-def _aviso(html: str) -> str:
-    inicio = html.index('class="aviso')
-    return html[inicio : html.index("</div>", inicio)]
 
 
 def _cartao(html: str, campeonato_id: int) -> str:
@@ -129,7 +98,7 @@ def test_inscricao_grava_e_volta_para_a_lista(cliente: TestClient, repo: Reposit
 def test_inscricao_mostra_aviso_e_troca_o_botao(cliente: TestClient, repo: Repositorio) -> None:
     copa = _criar(repo)
     resposta = cliente.post(f"/campeonatos/{copa}/inscrever")
-    aviso = _aviso(resposta.text)
+    aviso = texto_do_aviso(resposta.text)
     assert "erro" not in aviso and "Você se inscreveu em Copa de Dezembro." in aviso
     cartao = _cartao(resposta.text, copa)
     assert "Você está inscrito" in cartao and "1 de 4 inscritos" in cartao
@@ -140,7 +109,7 @@ def test_inscricao_repetida_e_recusada(cliente: TestClient, repo: Repositorio) -
     # CT-05
     copa = _criar(repo)
     cliente.post(f"/campeonatos/{copa}/inscrever")
-    aviso = _aviso(cliente.post(f"/campeonatos/{copa}/inscrever").text)
+    aviso = texto_do_aviso(cliente.post(f"/campeonatos/{copa}/inscrever").text)
     assert "erro" in aviso and "Você já está inscrito." in aviso
     assert len(repo.inscricoes(copa)) == 1
 
@@ -150,7 +119,7 @@ def test_inscricao_sem_vagas_e_recusada(cliente: TestClient, repo: Repositorio) 
     copa = _criar(repo)
     for jogador_id in ("lia", "kai", "nina", "bruno"):
         repo.inscrever(copa, jogador_id, datetime(2026, 11, 15, 10, 0))
-    aviso = _aviso(cliente.post(f"/campeonatos/{copa}/inscrever").text)
+    aviso = texto_do_aviso(cliente.post(f"/campeonatos/{copa}/inscrever").text)
     assert "erro" in aviso and "Inscrições esgotadas." in aviso
     assert "veterano" not in [i.jogador_id for i in repo.inscricoes(copa)]
 
@@ -159,13 +128,13 @@ def test_inscricao_depois_do_prazo_e_recusada(cliente: TestClient, repo: Reposit
     # CT-07: no dia do início já não dá.
     copa = _criar(repo)
     calendario.dia = date(2026, 12, 1)
-    aviso = _aviso(cliente.post(f"/campeonatos/{copa}/inscrever").text)
+    aviso = texto_do_aviso(cliente.post(f"/campeonatos/{copa}/inscrever").text)
     assert "erro" in aviso and "Inscrições encerradas." in aviso
     assert repo.inscricoes(copa) == []
 
 
 def test_inscricao_em_campeonato_inexistente(cliente: TestClient) -> None:
-    aviso = _aviso(cliente.post("/campeonatos/999/inscrever").text)
+    aviso = texto_do_aviso(cliente.post("/campeonatos/999/inscrever").text)
     assert "erro" in aviso and "Campeonato não encontrado." in aviso
 
 
