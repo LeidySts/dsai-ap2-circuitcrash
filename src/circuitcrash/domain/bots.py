@@ -165,6 +165,45 @@ def escolher_facil(estado: t.EstadoPartida, jogador: int) -> Jogada:
     return estado.sorteio.choice(por_tipo[tipo])
 
 
+# No empate de nota, a jogada mais útil: colocar ou girar antes de passar, e passar antes de
+# gastar uma carta sem vantagem.
+PREFERENCIA_NO_EMPATE = {TipoJogada.COLOCAR: 3, TipoJogada.GIRAR: 2, TipoJogada.PASSAR: 1, TipoJogada.CARTA: 0}
+
+
+def _melhores(estado: t.EstadoPartida, jogador: int, nota: Callable[[Jogada], tuple[int, ...]]) -> Jogada:
+    """A jogada de maior nota; no empate, o sorteio da partida (com semente) decide."""
+    notas = [(nota(jogada), jogada) for jogada in jogadas_possiveis(estado, jogador)]
+    maior = max(n for n, _ in notas)
+    return estado.sorteio.choice([jogada for n, jogada in notas if n == maior])
+
+
+def _depois_de(estado: t.EstadoPartida, jogador: int, jogada: Jogada) -> t.EstadoPartida:
+    """Como a partida fica depois da jogada, numa cópia leve (a original não muda)."""
+    copia = t.copiar(estado)
+    aplicar(copia, jogador, jogada)
+    return copia
+
+
+def escolher_medio(estado: t.EstadoPartida, jogador: int) -> Jogada:
+    """Testa cada jogada numa cópia e fica com a de maior nota, nesta ordem:
+
+    pontos ganhos agora; circuito ligado à fonte; menor distância (até a fonte ou ao
+    objetivo livre mais perto); e, no empate, a preferência por tipo de jogada.
+    """
+
+    def nota(jogada: Jogada) -> tuple[int, ...]:
+        depois = _depois_de(estado, jogador, jogada)
+        _, ligado, _ = t.circuito_do_jogador(depois, jogador)
+        return (
+            depois.pontos[jogador] - estado.pontos[jogador],
+            int(ligado),
+            -distancia(depois, jogador),
+            PREFERENCIA_NO_EMPATE[jogada.tipo],
+        )
+
+    return _melhores(estado, jogador, nota)
+
+
 def jogar_vez_dos_bots(estado: t.EstadoPartida, escolher: Escolher) -> list[str]:
     """Enquanto a vez for de um bot, ele escolhe e joga. Devolve o que cada um fez.
 
