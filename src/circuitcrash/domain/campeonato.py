@@ -3,6 +3,7 @@
 Python puro: sem banco, rede nem relógio. As datas entram como parâmetro.
 """
 
+import re
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -46,6 +47,33 @@ def criar_campeonato(
     if not PARTIDAS_MIN <= partidas_que_contam <= PARTIDAS_MAX:
         raise ValueError(f"Contam de {PARTIDAS_MIN} a {PARTIDAS_MAX} partidas por jogador.")
     return Campeonato(nome_limpo, inicio, fim, partidas_que_contam, vagas)
+
+
+def _inteiro_ou_padrao(texto: str, padrao: int) -> int:
+    limpo = texto.strip()
+    if not limpo:
+        return padrao
+    if not re.fullmatch(r"[0-9]+", limpo):
+        raise ValueError("Informe números inteiros nas partidas e nas vagas.")
+    return int(limpo)
+
+
+def ler_campeonato(nome: str, inicio: str, fim: str, partidas: str, vagas: str) -> Campeonato:
+    """Campeonato a partir do formulário do /admin: datas no formato do campo de data (2026-12-01).
+
+    Partidas e vagas em branco usam o padrão. Depois de ler, valem as regras de criar_campeonato.
+    """
+    try:
+        data_inicio, data_fim = date.fromisoformat(inicio.strip()), date.fromisoformat(fim.strip())
+    except ValueError:
+        raise ValueError("Informe as datas de início e de fim.") from None
+    return criar_campeonato(
+        nome,
+        data_inicio,
+        data_fim,
+        _inteiro_ou_padrao(partidas, PARTIDAS_PADRAO),
+        _inteiro_ou_padrao(vagas, VAGAS_MAX),
+    )
 
 
 def validar_inscricao(campeonato: Campeonato, inscritos: Collection[str], jogador_id: str, hoje: date) -> None:

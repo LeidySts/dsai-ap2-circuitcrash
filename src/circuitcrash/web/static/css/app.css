@@ -259,6 +259,11 @@ button.casa:focus-visible { outline: 3px solid var(--ambar); outline-offset: 2px
   background: var(--painel); color: var(--texto); font: inherit; font-size: 15px; padding: 0 10px;
 }
 .ajuste .botao { min-height: 40px; }
+/* Campeonatos no painel (spec 016): um cartão por campeonato, com o botão embaixo no celular. */
+.campeonatos-admin { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.campeonatos-admin li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.campeonatos-admin li div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.campeonatos-admin .suave { font-size: 13px; }
 .sobe { color: var(--verde); }
 .desce { color: #F9A8D4; }
 .conquistas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; text-align: center; font-size: 12px; }
