@@ -29,7 +29,13 @@ Cada tarefa vira uma branch, um PR e commits pequenos, com os trailers do `CLAUD
 
 ## Fase 4: Fechamento
 
-- [ ] T011 Verificações completas: `ruff format`, `ruff check`, `mypy src`, `pytest`, cobertura de pelo menos 70% do diff, `jscpd` até 5% e `gitleaks` sem segredos.
+- [x] T011 Verificações completas: `ruff format`, `ruff check`, `mypy src`, `pytest`, cobertura de pelo menos 70% do diff, `jscpd` até 5% e `gitleaks` sem segredos.
+  - Rodadas uma vez em 30/11/2026, sobre a `main` em `3770566` (depois do PR #52), sem mudar o projeto. O "diff" é tudo o que os campeonatos mudaram: de `bb0c94e` (merge do PR #42, antes do primeiro código) até a `main`.
+  - `uv run ruff format`: 130 files left unchanged. `uv run ruff check`: All checks passed!. `uv run mypy src`: Success, 29 source files.
+  - `pytest`: 602 passed, nenhum pulado (os testes de tela rodaram no Chrome). Cobertura geral de `src/`: 96%; `domain/campeonato.py`: 100%.
+  - Cobertura do diff: **99%** (318 linhas de Python em `src/`, 2 sem teste), com `uv run --with pytest-cov --with diff-cover pytest --cov=src/circuitcrash --cov-report=xml:coverage.xml` e `diff-cover coverage.xml --compare-branch=bb0c94e --fail-under=70`. As 2 linhas são proteções: dois cliques simultâneos em "Encerrar" (`app.py:292`; o clique repetido comum é barrado antes e tem teste) e um campeonato sem id na lista (`app.py:310`, só para o mypy). A migração 0003 (`migracoes/`) fica fora da conta; ela foi conferida no T006 comparando o banco migrado com `tabelas.py`.
+  - Duplicação: **1,28%** (120 de 9.385 linhas) com `npx jscpd@4.0.5 src tests --threshold 5`. Nenhum trecho repetido no código dos campeonatos em `src/`; 7 dos 10 trechos são as fixtures de banco e de servidor copiadas entre os testes dos campeonatos (`test_admin_campeonatos.py`, `test_campeonatos_pagina.py`, `test_campeonato_detalhe.py`, `test_tela_campeonatos.py` e `test_tela_admin.py`). Dá para juntá-las no `conftest.py` numa limpeza futura.
+  - Segredos: **nenhum**, com `gitleaks git --redact` 8.21.2 (o mesmo executável oficial da spec 015, checksum conferido), nos commits dos campeonatos (`--log-opts=bb0c94e..HEAD`) e no histórico inteiro (`--log-opts=--all`).
 - [ ] T012 README: seção dos campeonatos (como criar no computador e a limitação no Render) e linha 6 de "Próximos passos".
 
 ## Dependências
