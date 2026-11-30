@@ -429,7 +429,7 @@ def colocar_peca(
         saidas = peca.saidas
     elif saidas not in _giros(peca.formato):
         return _recusar(estado, "Essa peça não tem essas saídas.")
-    if not _encosta_no_circuito(estado, jogador, linha, coluna, saidas):
+    if not encosta_no_circuito(estado, jogador, linha, coluna, saidas):
         return _recusar(estado, "A peça precisa se ligar ao seu circuito. Gire-a ou escolha outra casa.")
 
     _colocar(estado, linha, coluna, saidas, jogador)
@@ -450,8 +450,20 @@ def passar(estado: EstadoPartida, jogador: int = 0) -> None:
     _fim_do_turno(estado, f"{_nome(jogador)} passou a vez")
 
 
-def _encosta_no_circuito(estado: EstadoPartida, jogador: int, linha: int, coluna: int, saidas: str) -> bool:
-    circuito, _, _ = circuito_do_jogador(estado, jogador)
+def encosta_no_circuito(
+    estado: EstadoPartida,
+    jogador: int,
+    linha: int,
+    coluna: int,
+    saidas: str,
+    circuito: set[tuple[int, int]] | None = None,
+) -> bool:
+    """Uma peça com essas saídas, nessa casa, se liga ao circuito do jogador?
+
+    `circuito` evita recalcular o circuito quando quem chama testa muitas casas (os bots).
+    """
+    if circuito is None:
+        circuito, _, _ = circuito_do_jogador(estado, jogador)
     for d in saidas:
         dl, dc = DIRECOES[d]
         nl, nc = linha + dl, coluna + dc
@@ -487,7 +499,7 @@ def usar_isolante(estado: EstadoPartida, jogador: int, linha: int, coluna: int) 
     estado.casas[linha][coluna] = Casa(TipoCasa.BLOQUEIO)
     estado.cartas[jogador].discard("isolante")
     estado.mensagem = "Isolante usado: a casa foi bloqueada."
-    _fim_do_turno(estado, "carta Isolante usada")
+    _fim_do_turno(estado, f"{_nome(jogador)} usou Isolante")
 
 
 def usar_curto(estado: EstadoPartida, jogador: int, linha: int, coluna: int) -> None:
@@ -513,7 +525,7 @@ def usar_curto(estado: EstadoPartida, jogador: int, linha: int, coluna: int) -> 
     estado.cartas[jogador].discard("curto")
     eventos = recalcular(estado)
     estado.mensagem = " ".join(["Curto usado: a peça foi removida.", *eventos])
-    _fim_do_turno(estado, "carta Curto usada.")
+    _fim_do_turno(estado, f"{_nome(jogador)} usou Curto")
 
 
 def usar_ponte(estado: EstadoPartida, jogador: int, linha: int, coluna: int, direcao: str) -> None:
@@ -548,4 +560,4 @@ def usar_ponte(estado: EstadoPartida, jogador: int, linha: int, coluna: int, dir
     estado.cartas[jogador].discard("ponte")
     eventos = recalcular(estado)
     estado.mensagem = " ".join(["Ponte usada: o circuito passou por cima da peça adversária.", *eventos])
-    _fim_do_turno(estado, "carta Ponte usada.")
+    _fim_do_turno(estado, f"{_nome(jogador)} usou Ponte")
