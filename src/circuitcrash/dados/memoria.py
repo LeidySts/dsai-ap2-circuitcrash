@@ -6,11 +6,13 @@ Tudo é perdido quando o servidor reinicia.
 
 from __future__ import annotations
 
+from collections.abc import Callable, Collection, Sequence
 from copy import deepcopy
 from dataclasses import replace
 from datetime import date, datetime
 
 from circuitcrash.domain.admin import AcaoAdmin, ajustar_saldo
+from circuitcrash.domain.campeonato import AVATAR_CAMPEAO, Campeonato, Inscricao, PartidaDoCampeonato, Premio
 from circuitcrash.domain.modelos import (
     Avatar,
     Conquista,
@@ -194,13 +196,18 @@ PARTIDAS = {
 class RepositorioMemoria:
     """Implementa circuitcrash.dados.repositorio.Repositorio sem banco."""
 
-    def __init__(self) -> None:
+    def __init__(self, agora: Callable[[], datetime] | None = None) -> None:
         self._jogadores = {j.id: deepcopy(j) for j in JOGADORES}
         self._avatares = {a.id: a for a in AVATARES}
         self._inventarios = {k: set(v) for k, v in INVENTARIOS.items()}
         self._partidas = {k: list(v) for k, v in PARTIDAS.items()}
         self._contas_google: dict[str, str] = {}  # google_sub -> jogador_id
         self._acoes_admin: list[AcaoAdmin] = []
+        # Campeonatos (spec 016). As partidas de exemplo não têm hora e não entram aqui.
+        self._agora = agora or datetime.now
+        self._partidas_com_hora: list[PartidaDoCampeonato] = []
+        self._campeonatos: dict[int, Campeonato] = {}
+        self._inscricoes: dict[int, list[Inscricao]] = {}
 
     def obter_jogador(self, jogador_id: str) -> Jogador | None:
         return self._jogadores.get(jogador_id)
@@ -220,6 +227,58 @@ class RepositorioMemoria:
 
     def acoes_admin(self) -> list[AcaoAdmin]:
         return list(reversed(self._acoes_admin))
+
+    # Campeonatos (spec 016)
+    def criar_campeonato(self, campeonato: Campeonato) -> Campeonato:
+        salvo = replace(campeonato, id=max(self._campeonatos, default=0) + 1)
+        assert salvo.id is not None
+        self._campeonatos[salvo.id] = salvo
+        self._inscricoes[salvo.id] = []
+        return salvo
+
+    def listar_campeonatos(self) -> list[Campeonato]:
+        return list(self._campeonatos.values())
+
+    def obter_campeonato(self, campeonato_id: int) -> Campeonato | None:
+        return self._campeonatos.get(campeonato_id)
+
+    def inscrever(self, campeonato_id: int, jogador_id: str, quando: datetime) -> None:
+        if campeonato_id not in self._campeonatos:
+            raise KeyError(campeonato_id)
+        if jogador_id not in self._jogadores:
+            raise KeyError(jogador_id)
+        inscricoes = self._inscricoes[campeonato_id]
+        if any(i.jogador_id == jogador_id for i in inscricoes):
+            raise ValueError("Você já está inscrito.")
+        inscricoes.append(Inscricao(jogador_id, quando))
+
+    def inscricoes(self, campeonato_id: int) -> list[Inscricao]:
+        return sorted(self._inscricoes.get(campeonato_id, []), key=lambda i: i.quando)
+
+    def partidas_no_periodo(self, jogadores: Collection[str], inicio: date, fim: date) -> list[PartidaDoCampeonato]:
+        return sorted(
+            (
+                p
+                for p in self._partidas_com_hora
+                if p.jogador_id in jogadores and inicio <= p.terminada_em.date() <= fim
+            ),
+            key=lambda p: p.terminada_em,
+        )
+
+    def encerrar_campeonato(self, campeonato_id: int, premios: Sequence[Premio]) -> bool:
+        campeonato = self._campeonatos[campeonato_id]
+        if campeonato.encerrado:
+            return False
+        for premio in premios:  # confere todos antes de pagar: tudo ou nada
+            if premio.jogador_id not in self._jogadores:
+                raise KeyError(premio.jogador_id)
+        for premio in premios:
+            jogador = self._jogadores[premio.jogador_id]
+            self._jogadores[premio.jogador_id] = replace(jogador, fagulhas=jogador.fagulhas + premio.fagulhas)
+            if premio.coroa:
+                self._inventarios.setdefault(premio.jogador_id, set()).add(AVATAR_CAMPEAO)
+        self._campeonatos[campeonato_id] = replace(campeonato, encerrado=True)
+        return True
 
     def total_partidas(self) -> int:
         # Na memória, cada partida gravada é um ResumoPartida na lista de um jogador.
@@ -275,6 +334,9 @@ class RepositorioMemoria:
             resultado.colocacao, resultado.pontos, resultado.variacao_rating, resultado.fagulhas, "hoje"
         )
         self._partidas.setdefault(jogador_id, []).insert(0, resumo)
+        self._partidas_com_hora.append(
+            PartidaDoCampeonato(jogador_id, self._agora(), resultado.colocacao, resultado.pontos)
+        )
         jogador.fagulhas += resultado.fagulhas
         jogador.rating += resultado.variacao_rating
         jogador.partidas += 1

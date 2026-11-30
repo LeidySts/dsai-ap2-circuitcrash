@@ -25,6 +25,7 @@ class Campeonato:
     partidas_que_contam: int
     vagas: int
     encerrado: bool = False
+    id: int | None = None  # dado pelo repositório ao gravar
 
 
 def criar_campeonato(
