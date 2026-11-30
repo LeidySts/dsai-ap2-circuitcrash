@@ -299,6 +299,52 @@ async def encerrar_campeonato_admin(request: Request) -> Response:
     return RedirectResponse("/admin", status_code=303)
 
 
+async def pagina_campeonatos(request: Request) -> Response:
+    """Lista pública dos campeonatos, com a inscrição (spec 016, FR-002 e FR-005)."""
+    repo = _repo(request)
+    hoje = request.app.state.hoje()
+    eu = _jogador(request).id
+    itens = []
+    for c in repo.listar_campeonatos():
+        if c.id is None:
+            continue
+        inscritos = [i.jogador_id for i in repo.inscricoes(c.id)]
+        itens.append(
+            {
+                "campeonato": c,
+                "estado": campeonato.estado(c, hoje),
+                "inscritos": len(inscritos),
+                "inscrito": eu in inscritos,
+            }
+        )
+    return _render(
+        request,
+        "campeonatos.html",
+        "campeonatos",
+        itens=itens,
+        abertas=campeonato.EstadoCampeonato.INSCRICOES_ABERTAS,
+    )
+
+
+async def inscrever_campeonato(request: Request) -> Response:
+    """Inscreve o jogador da sessão; as regras de prazo e vagas ficam no domínio."""
+    repo = _repo(request)
+    campeonato_id: int = request.path_params["campeonato_id"]
+    atual = repo.obter_campeonato(campeonato_id)
+    eu = _jogador(request).id
+    try:
+        if atual is None:
+            raise ValueError("Campeonato não encontrado.")
+        hoje: date = request.app.state.hoje()
+        campeonato.validar_inscricao(atual, [i.jogador_id for i in repo.inscricoes(campeonato_id)], eu, hoje)
+        repo.inscrever(campeonato_id, eu, datetime.combine(hoje, datetime.now().time()))
+    except ValueError as erro:
+        _avisar(request, False, str(erro))
+    else:
+        _avisar(request, True, f"Você se inscreveu em {atual.nome}.")
+    return RedirectResponse("/campeonatos", status_code=303)
+
+
 async def regras(request: Request) -> Response:
     return _render(
         request,
@@ -532,6 +578,8 @@ def criar_app(
         Route("/regras", regras),
         Route("/admin", painel_admin),
         Route("/admin/ajuste", ajuste_admin, methods=["POST"]),
+        Route("/campeonatos", pagina_campeonatos),
+        Route("/campeonatos/{campeonato_id:int}/inscrever", inscrever_campeonato, methods=["POST"]),
         Route("/admin/campeonatos", criar_campeonato_admin, methods=["POST"]),
         Route("/admin/campeonatos/{campeonato_id:int}/encerrar", encerrar_campeonato_admin, methods=["POST"]),
         Route("/jogador", trocar_jogador, methods=["POST"]),
