@@ -12,6 +12,9 @@ VAGAS_MAX = 16
 PARTIDAS_MIN = 1
 PARTIDAS_MAX = 10
 PARTIDAS_PADRAO = 3
+# Prêmios pagos ao encerrar (fora do limite diário de Fagulhas).
+PREMIOS_FAGULHAS = {1: 300, 2: 150, 3: 75}
+AVATAR_CAMPEAO = "coroa"
 
 
 @dataclass(frozen=True)
@@ -122,3 +125,32 @@ def classificacao(
         LinhaClassificacao(posicao, jogador_id, len(contadas[jogador_id]), pontos(jogador_id), vitorias(jogador_id))
         for posicao, jogador_id in enumerate(ordem, start=1)
     ]
+
+
+@dataclass(frozen=True)
+class Premio:
+    posicao: int
+    jogador_id: str
+    fagulhas: int
+    coroa: bool
+
+
+def premios(tabela: Sequence[LinhaClassificacao], ja_tem_coroa: Collection[str]) -> list[Premio]:
+    """Prêmios do pódio, na ordem da tabela, só para quem jogou pelo menos 1 partida.
+
+    Quem não jogou sai do pódio e o prêmio passa ao próximo que jogou. O 1º ganha
+    a Coroa, a não ser que já a tenha; as Fagulhas são pagas de qualquer jeito.
+    """
+    jogaram = [linha for linha in tabela if linha.partidas > 0]
+    return [
+        Premio(posicao, linha.jogador_id, fagulhas, coroa=posicao == 1 and linha.jogador_id not in ja_tem_coroa)
+        for (posicao, fagulhas), linha in zip(sorted(PREMIOS_FAGULHAS.items()), jogaram, strict=False)
+    ]
+
+
+def validar_encerramento(campeonato: Campeonato, hoje: date) -> None:
+    """Recusa com ValueError; o encerramento vale a partir do dia seguinte ao fim."""
+    if campeonato.encerrado:
+        raise ValueError("Este campeonato já foi encerrado.")
+    if hoje <= campeonato.fim:
+        raise ValueError("O campeonato só pode ser encerrado depois do dia do fim.")
