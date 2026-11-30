@@ -1,0 +1,14 @@
+{# Pedaços compartilhados pelas páginas de campeonatos (spec 016). #}
+
+{% macro inscricao(c, estado, abertas, inscritos, inscrito, voltar) -%}
+{% if inscrito %}
+<span class="suave">Você está inscrito</span>
+{% elif estado == abertas and inscritos >= c.vagas %}
+<span class="suave">Vagas esgotadas</span>
+{% elif estado == abertas %}
+<form method="post" action="/campeonatos/{{ c.id }}/inscrever">
+  <input type="hidden" name="voltar" value="{{ voltar }}">
+  <button class="botao pequeno" type="submit">Inscrever-me</button>
+</form>
+{% endif %}
+{%- endmacro %}

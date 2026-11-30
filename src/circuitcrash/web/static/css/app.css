@@ -266,7 +266,9 @@ button.casa:focus-visible { outline: 3px solid var(--ambar); outline-offset: 2px
 .campeonatos-admin .suave, .lista-campeonatos .suave { font-size: 13px; }
 /* Página pública /campeonatos (spec 016). */
 .campeonatos { max-width: 820px; display: flex; flex-direction: column; gap: 12px; }
-.lista-campeonatos .estado { font-size: 13px; color: var(--ambar); font-weight: 600; }
+.campeonatos .estado { font-size: 13px; color: var(--ambar); font-weight: 600; }
+.cabecalho-campeonato { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.campeonatos h2 { font-size: 18px; margin-bottom: 12px; }
 .sobe { color: var(--verde); }
 .desce { color: #F9A8D4; }
 .conquistas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; text-align: center; font-size: 12px; }

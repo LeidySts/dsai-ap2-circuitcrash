@@ -332,6 +332,7 @@ async def inscrever_campeonato(request: Request) -> Response:
     campeonato_id: int = request.path_params["campeonato_id"]
     atual = repo.obter_campeonato(campeonato_id)
     eu = _jogador(request).id
+    form = await request.form()
     try:
         if atual is None:
             raise ValueError("Campeonato não encontrado.")
@@ -342,7 +343,39 @@ async def inscrever_campeonato(request: Request) -> Response:
         _avisar(request, False, str(erro))
     else:
         _avisar(request, True, f"Você se inscreveu em {atual.nome}.")
-    return RedirectResponse("/campeonatos", status_code=303)
+    # Volta só para a lista ou para a página deste campeonato, nunca para um endereço vindo de fora.
+    destino = str(form.get("voltar", ""))
+    pagina_deste = f"/campeonatos/{campeonato_id}" if atual is not None else None
+    return RedirectResponse(destino if destino == pagina_deste else "/campeonatos", status_code=303)
+
+
+async def pagina_campeonato(request: Request) -> Response:
+    """Página de um campeonato: dados, inscrição e classificação (spec 016, FR-003 e FR-005)."""
+    repo = _repo(request)
+    campeonato_id: int = request.path_params["campeonato_id"]
+    atual = repo.obter_campeonato(campeonato_id)
+    if atual is None:
+        resposta = _render(request, "campeonato.html", "campeonatos", nao_encontrado=True)
+        resposta.status_code = 404
+        return resposta
+    inscricoes = repo.inscricoes(campeonato_id)
+    inscritos = [i.jogador_id for i in inscricoes]
+    partidas = repo.partidas_no_periodo(inscritos, atual.inicio, atual.fim)
+    eu = _jogador(request).id
+    return _render(
+        request,
+        "campeonato.html",
+        "campeonatos",
+        nao_encontrado=False,
+        c=atual,
+        estado=campeonato.estado(atual, request.app.state.hoje()),
+        abertas=campeonato.EstadoCampeonato.INSCRICOES_ABERTAS,
+        inscritos=len(inscritos),
+        inscrito=eu in inscritos,
+        tabela=campeonato.classificacao(atual, inscricoes, partidas),
+        apelidos={j.id: j.apelido for j in repo.listar_jogadores()},
+        meu_id=eu,
+    )
 
 
 async def regras(request: Request) -> Response:
@@ -579,6 +612,7 @@ def criar_app(
         Route("/admin", painel_admin),
         Route("/admin/ajuste", ajuste_admin, methods=["POST"]),
         Route("/campeonatos", pagina_campeonatos),
+        Route("/campeonatos/{campeonato_id:int}", pagina_campeonato),
         Route("/campeonatos/{campeonato_id:int}/inscrever", inscrever_campeonato, methods=["POST"]),
         Route("/admin/campeonatos", criar_campeonato_admin, methods=["POST"]),
         Route("/admin/campeonatos/{campeonato_id:int}/encerrar", encerrar_campeonato_admin, methods=["POST"]),
