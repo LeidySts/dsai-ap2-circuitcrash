@@ -182,10 +182,27 @@ def test_encerramento_mostra_os_premiados_e_o_estado(cliente: TestClient, repo: 
     assert "Encerrado" in secao and f'action="/admin/campeonatos/{copa}/encerrar"' not in secao
 
 
-def test_campeonato_aberto_tem_o_botao_de_encerrar(cliente: TestClient, repo: Repositorio) -> None:
+def test_campeonato_aguardando_encerramento_tem_o_botao(cliente: TestClient, repo: Repositorio) -> None:
+    # Hoje (05/10) já passou do fim (04/10).
     copa = _criar_com_partidas(repo)
     _entrar_como_admin(cliente)
-    assert f'action="/admin/campeonatos/{copa}/encerrar"' in _secao(cliente.get("/admin").text)
+    secao = _secao(cliente.get("/admin").text)
+    assert f'action="/admin/campeonatos/{copa}/encerrar"' in secao
+
+
+@pytest.mark.parametrize(
+    ("hoje", "estado"),
+    [(date(2026, 9, 25), "Inscrições abertas"), (date(2026, 10, 2), "Em andamento"), (HOJE, "Em andamento")],
+)
+def test_antes_do_fim_mostra_o_estado_em_vez_do_botao(
+    cliente: TestClient, repo: Repositorio, calendario: Calendario, hoje: date, estado: str
+) -> None:
+    calendario.dia = hoje
+    copa = _criar_com_partidas(repo)
+    _entrar_como_admin(cliente)
+    secao = _secao(cliente.get("/admin").text)
+    assert f'action="/admin/campeonatos/{copa}/encerrar"' not in secao
+    assert estado in secao
 
 
 def test_nao_encerra_antes_do_dia_seguinte_ao_fim(
