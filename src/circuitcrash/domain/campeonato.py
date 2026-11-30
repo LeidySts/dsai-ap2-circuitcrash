@@ -3,6 +3,7 @@
 Python puro: sem banco, rede nem relógio. As datas entram como parâmetro.
 """
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import date
 
@@ -41,3 +42,17 @@ def criar_campeonato(
     if not PARTIDAS_MIN <= partidas_que_contam <= PARTIDAS_MAX:
         raise ValueError(f"Contam de {PARTIDAS_MIN} a {PARTIDAS_MAX} partidas por jogador.")
     return Campeonato(nome_limpo, inicio, fim, partidas_que_contam, vagas)
+
+
+def validar_inscricao(campeonato: Campeonato, inscritos: Collection[str], jogador_id: str, hoje: date) -> None:
+    """Recusa a inscrição com ValueError; não devolve nada quando ela pode ser feita.
+
+    Inscrições vão até o dia anterior ao início. Quem já está inscrito fica sabendo
+    disso antes de qualquer outra mensagem.
+    """
+    if jogador_id in inscritos:
+        raise ValueError("Você já está inscrito.")
+    if campeonato.encerrado or hoje >= campeonato.inicio:
+        raise ValueError("Inscrições encerradas.")
+    if len(inscritos) >= campeonato.vagas:
+        raise ValueError("Inscrições esgotadas.")
