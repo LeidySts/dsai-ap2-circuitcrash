@@ -6,7 +6,7 @@ Puzzle de circuitos por turnos para 4 jogadores, jogado no navegador do computad
 
 **Jogue online:** <https://circuitcrash-7ohn.onrender.com> (plano gratuito do Render: o primeiro acesso depois de um tempo parado pode levar alguns segundos)
 
-Esta versão traz a **interface web completa**: partida de demonstração jogável, perfil, loja de avatares, ranking e regras. Os dados ficam num **banco SQLite** (ou PostgreSQL), ou em memória se nenhum banco for configurado. Quem quiser entra com a **conta Google** e ganha um perfil próprio; sem login, os perfis de demonstração continuam funcionando. Quem administra o jogo tem um **painel de administração** em `/admin`.
+Esta versão traz a **interface web completa**: partida de demonstração jogável, perfil, loja de avatares, ranking e regras. Os dados ficam num **banco SQLite** (ou PostgreSQL), ou em memória se nenhum banco for configurado. Quem quiser entra com a **conta Google** e ganha um perfil próprio; sem login, os perfis de demonstração continuam funcionando. Quem administra o jogo tem um **painel de administração** em `/admin`, onde também cria os **campeonatos**, com inscrição, classificação e prêmios.
 
 
 ## Cartas especiais
@@ -34,6 +34,26 @@ O administrador é o jogador cujo **apelido** está na variável `ADMIN_USUARIO`
 - O painel pode ser ligado quando o site tiver login de verdade, por exemplo o [login com Google](#login-com-google) configurado no Render, com `ADMIN_USUARIO` igual ao apelido da conta de quem administra (o apelido vem do nome da conta, como "Leidiane Santos" → `leidiane_santos`, e aparece no **Perfil**). Mesmo assim fica um risco: como o banco é recriado a cada reinício, o apelido fica com quem entrar primeiro com aquele nome. O caminho seguro, previsto em [Próximos passos](#próximos-passos), é definir o administrador pelo e-mail da conta.
 
 Especificação: SPEC/2026-11-26-painel-administracao.md. Plano e tarefas em `specs/015-painel-administracao/`.
+
+## Campeonatos
+
+Campeonatos de pontos corridos, com até 16 inscritos. Cada um tem um período (início e fim), um número de partidas que contam por jogador e um prêmio para o pódio.
+
+- **Criar (administrador):** no `/admin`, seção **Campeonatos**, informe o nome, o início, o fim, as partidas que contam (de 1 a 10, padrão 3) e as vagas (de 2 a 16).
+- **Inscrever-se (qualquer jogador):** em `/campeonatos` (links no início e no ranking) ou na página do campeonato, até o dia anterior ao início.
+- **Jogar:** do início ao fim, contam as primeiras partidas de cada inscrito, pela hora em que terminaram. A página do campeonato mostra a classificação: mais pontos na frente; no empate, mais 1º lugares e depois quem se inscreveu antes.
+- **Encerrar e premiar (administrador):** a partir do dia seguinte ao fim, o botão **Encerrar e premiar** no `/admin` paga uma vez só: 1º lugar ganha o avatar exclusivo **Coroa** e 300 Fagulhas, 2º ganha 150 e 3º ganha 75. As Fagulhas do prêmio não contam no limite diário de 400. Só recebe quem jogou pelo menos 1 partida no campeonato.
+
+**No computador:** com `ADMIN_USUARIO=luma_dev` no `.env`, escolha `luma_dev` em **Demo como**, crie o campeonato no `/admin` com o início a partir de amanhã e inscreva os perfis de demonstração em `/campeonatos`. As partidas só contam a partir do início, e o encerramento só a partir do dia seguinte ao fim; para ver o ciclo inteiro sem esperar, os testes usam datas fixas (`tests/test_admin_campeonatos.py`).
+
+**Limitações desta versão:**
+
+- **No site publicado não há campeonatos.** Criar e encerrar dependem do painel `/admin`, que fica desligado no Render até existir login real (veja [Painel de administração](#painel-de-administração)).
+- Mesmo com o painel ligado, os campeonatos do Render sumiriam a cada reinício: o banco do plano gratuito é recriado com `--recriar` (veja [Publicação (Render)](#publicação-render)).
+- Sem login, quem se inscreve é o perfil da sessão (`voltz_br` ou `luma_dev`).
+- Não há chaves eliminatórias nem partidas com 4 pessoas de verdade; o encerramento é feito à mão pelo administrador.
+
+Especificação: SPEC/2026-11-29-campeonatos.md. Plano e tarefas em `specs/016-campeonatos/`.
 
 ## Stack
 | Camada | Tecnologia |
@@ -195,7 +215,7 @@ Funcionalidades planejadas em 05/10 que ficaram para depois da entrega por falta
 | 2 | **Cartas especiais** | As três cartas que a tela de regras já descreve: **Isolante** (bloqueia uma casa vazia), **Ponte** (passa por cima de outro circuito) e **Curto** (remove uma peça adversária que não encosta numa base), uma de cada por jogador, com a regra de não girar a mesma peça duas rodadas seguidas | Regras do tabuleiro em `domain/tabuleiro.py` e a tela da partida |
 | 4 | **Missões e conquistas com progresso real** | As missões do dia e as conquistas avançam com as partidas jogadas, renovam a cada dia e pagam a recompensa em Fagulhas ao serem concluídas, respeitando o limite diário | Tabelas `missoes`, `progresso_missoes`, `conquistas` e `progresso_conquistas` (spec 002) e as partidas gravadas (spec 006) |
 | 5 | **Painel de administração** (primeira versão pronta, spec 015) | Falta: telas para cadastrar e editar avatares, missões e jogadores, e definir os administradores pelo e-mail do Google em vez do apelido | O painel `/admin` com números, jogadores e ajuste de Fagulhas (spec 015) e o login com Google (spec 008) |
-| 6 | **Campeonatos** | Inscrição, chaves e tabela de classificação, com os avatares exclusivos como prêmio para os campeões | Partidas gravadas com colocação e pontos (spec 006) e os avatares exclusivos da loja |
+| 6 | **Campeonatos** (primeira versão pronta, spec 016) | Falta: chaves eliminatórias com partidas de 4 pessoas de verdade (multijogador), campeonatos no site publicado (depende do login real e de um banco que não seja recriado a cada reinício) e encerramento automático no fim do período | Campeonatos de pontos corridos com inscrição, classificação e prêmios (spec 016), partidas gravadas (spec 006) e o avatar exclusivo Coroa |
 
 Hoje, na partida de demonstração, as cartas especiais aparecem só na tela de regras, e as missões e conquistas do perfil mostram o progresso dos dados de exemplo.
 
