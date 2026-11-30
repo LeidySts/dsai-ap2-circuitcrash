@@ -224,7 +224,13 @@ async def painel_admin(request: Request) -> Response:
         jogadores=jogadores,
         acoes=repo.acoes_admin(),
         apelidos={j.id: j.apelido for j in jogadores},
-        campeonatos=[(c, len(repo.inscricoes(c.id))) for c in repo.listar_campeonatos() if c.id is not None],
+        campeonatos=[
+            (c, len(repo.inscricoes(c.id)), campeonato.estado(c, request.app.state.hoje()))
+            for c in repo.listar_campeonatos()
+            if c.id is not None
+        ],
+        # O botão "Encerrar e premiar" só aparece quando o campeonato já pode ser encerrado.
+        aguardando=campeonato.EstadoCampeonato.AGUARDANDO_ENCERRAMENTO,
     )
 
 
