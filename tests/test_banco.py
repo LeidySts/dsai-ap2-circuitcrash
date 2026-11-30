@@ -14,7 +14,7 @@ from circuitcrash.dados.memoria import RepositorioMemoria
 from circuitcrash.dados.sql import RepositorioSQL
 from circuitcrash.dados.tabelas import TabelaInventario, TabelaJogador
 from circuitcrash.domain import loja
-from conftest import HOJE, criar_repo_sql, url_sqlite
+from conftest import HOJE, abrir_repo_sql, criar_repo_sql, url_sqlite
 
 
 @pytest.fixture
@@ -64,7 +64,7 @@ def test_compra_sobrevive_a_reabrir_o_banco(tmp_path: Path) -> None:
     assert loja.equipar(primeiro, "veterano", "onda").ok
     primeiro.fechar()
 
-    reaberto = RepositorioSQL(url_sqlite(tmp_path), hoje=lambda: HOJE)
+    reaberto = abrir_repo_sql(url_sqlite(tmp_path))
     veterano = reaberto.obter_jogador("veterano")
     assert veterano is not None
     assert veterano.fagulhas == 320 - 150
