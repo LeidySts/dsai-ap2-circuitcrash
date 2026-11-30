@@ -95,8 +95,9 @@ class PecaMao:
 @dataclass
 class EstadoPartida:
     casas: list[list[Casa]]
-    mao: list[PecaMao]
     pontos: list[int]
+    # Uma mão por base (índice do jogador). Quem não participa fica com a mão vazia.
+    maos: list[list[PecaMao]] = field(default_factory=lambda: [[] for _ in JOGADORES_DEMO])
     rodada: int = 1
     selecionada: int = 0
     mensagem: str = "Escolha uma peça e toque numa casa vazia ao lado do seu circuito."
@@ -106,6 +107,18 @@ class EstadoPartida:
     sorteio: random.Random = field(default_factory=lambda: random.Random(42))
     cartas: list[set[str]] = field(default_factory=list)
     pontes: list[tuple[int, tuple[int, int], tuple[int, int]]] = field(default_factory=list)
+    # Quem joga a partida (índices das bases ocupadas), na ordem dos turnos, e de quem é a vez.
+    participantes: tuple[int, ...] = (0,)
+    vez: int = 0
+
+    @property
+    def mao(self) -> list[PecaMao]:
+        """A mão do "Você" (índice 0), como antes de haver uma mão por jogador."""
+        return self.maos[0]
+
+    @mao.setter
+    def mao(self, pecas: list[PecaMao]) -> None:
+        self.maos[0] = pecas
 
     @property
     def terminou(self) -> bool:
@@ -138,7 +151,7 @@ def nova_partida() -> EstadoPartida:
     """Monta o tabuleiro de demonstração já no meio da partida (rodada 6)."""
     casas = [[Casa() for _ in range(TAMANHO)] for _ in range(TAMANHO)]
     estado = EstadoPartida(
-        casas=casas, mao=[], pontos=[0, 0, 0, 0], rodada=6, cartas=[{"isolante", "ponte", "curto"} for _ in range(4)]
+        casas=casas, pontos=[0, 0, 0, 0], rodada=6, cartas=[{"isolante", "ponte", "curto"} for _ in range(4)]
     )
 
     casas[3][3] = Casa(TipoCasa.FONTE)
