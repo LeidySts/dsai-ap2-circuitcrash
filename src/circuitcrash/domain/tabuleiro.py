@@ -7,7 +7,8 @@ semente, então a mesma partida sempre se repete igual.
 from __future__ import annotations
 
 import random
-from dataclasses import dataclass, field
+from collections.abc import Mapping
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 
 TAMANHO = 7
@@ -15,6 +16,11 @@ CENTRO = (3, 3)
 MAX_RODADAS = 12
 TAMANHO_MAO = 5
 BONUS_ENERGIZADO = 3
+CARTAS = ("isolante", "ponte", "curto")
+# Níveis dos bots (spec 017); as estratégias ficam em domain/bots.py.
+NIVEIS = ("facil", "medio", "dificil")
+POSICOES_DOS_OBJETIVOS = {(1, 4): "bateria", (5, 1): "lampada", (5, 4): "nucleo", (3, 6): "lampada", (2, 1): "bateria"}
+CASA_BLOQUEADA = (4, 4)
 
 DIRECOES: dict[str, tuple[int, int]] = {"N": (-1, 0), "E": (0, 1), "S": (1, 0), "W": (0, -1)}
 OPOSTA = {"N": "S", "S": "N", "E": "W", "W": "E"}
@@ -110,6 +116,8 @@ class EstadoPartida:
     # Quem joga a partida (índices das bases ocupadas), na ordem dos turnos, e de quem é a vez.
     participantes: tuple[int, ...] = (0,)
     vez: int = 0
+    # Nível de cada bot, pelo lugar (vazio na demonstração).
+    niveis: dict[int, str] = field(default_factory=dict)
 
     @property
     def mao(self) -> list[PecaMao]:
@@ -147,23 +155,28 @@ def _colocar(estado: EstadoPartida, linha: int, coluna: int, saidas: str, dono: 
     estado.casas[linha][coluna] = Casa(TipoCasa.PECA, saidas, dono)
 
 
+def _tabuleiro_vazio(bases: tuple[int, ...]) -> list[list[Casa]]:
+    """Fonte no centro, as bases de quem joga, os objetivos e a casa bloqueada; o resto vazio."""
+    casas = [[Casa() for _ in range(TAMANHO)] for _ in range(TAMANHO)]
+    casas[CENTRO[0]][CENTRO[1]] = Casa(TipoCasa.FONTE)
+    for indice in bases:
+        linha, coluna = JOGADORES_DEMO[indice].base
+        saidas = ("S" if linha == 0 else "N") + ("E" if coluna == 0 else "W")
+        casas[linha][coluna] = Casa(TipoCasa.BASE, girar(saidas, 0), indice)
+    for (linha, coluna), nome in POSICOES_DOS_OBJETIVOS.items():
+        casas[linha][coluna] = Casa(TipoCasa.OBJETIVO, objetivo=nome)
+    casas[CASA_BLOQUEADA[0]][CASA_BLOQUEADA[1]] = Casa(TipoCasa.BLOQUEIO)
+    return casas
+
+
+def _cartas_novas() -> list[set[str]]:
+    return [set(CARTAS) for _ in JOGADORES_DEMO]
+
+
 def nova_partida() -> EstadoPartida:
     """Monta o tabuleiro de demonstração já no meio da partida (rodada 6)."""
-    casas = [[Casa() for _ in range(TAMANHO)] for _ in range(TAMANHO)]
-    estado = EstadoPartida(
-        casas=casas, pontos=[0, 0, 0, 0], rodada=6, cartas=[{"isolante", "ponte", "curto"} for _ in range(4)]
-    )
-
-    casas[3][3] = Casa(TipoCasa.FONTE)
-    for j in JOGADORES_DEMO:
-        linha, coluna = j.base
-        saidas = ("S" if linha == 0 else "N") + ("E" if coluna == 0 else "W")
-        casas[linha][coluna] = Casa(TipoCasa.BASE, girar(saidas, 0), j.indice)
-
-    objetivos = {(1, 4): "bateria", (5, 1): "lampada", (5, 4): "nucleo", (3, 6): "lampada", (2, 1): "bateria"}
-    for (linha, coluna), nome in objetivos.items():
-        casas[linha][coluna] = Casa(TipoCasa.OBJETIVO, objetivo=nome)
-    casas[4][4] = Casa(TipoCasa.BLOQUEIO)
+    casas = _tabuleiro_vazio(tuple(j.indice for j in JOGADORES_DEMO))
+    estado = EstadoPartida(casas=casas, pontos=[0, 0, 0, 0], rodada=6, cartas=_cartas_novas())
 
     # Você: base (0,0) -> fonte, quase lá.
     _colocar(estado, 0, 1, "EW", 0)
@@ -196,6 +209,53 @@ def nova_partida() -> EstadoPartida:
         "Lia girou uma curva",
     ]
     return estado
+
+
+def nova_partida_contra_bots(niveis: Mapping[int, str], semente: int) -> EstadoPartida:
+    """Partida do zero, da rodada 1 à 12, entre o "Você" e de 1 a 3 bots.
+
+    `niveis` diz o nível de cada bot pelo lugar (1 = Lia, 2 = Bruno, 3 = Kai). Com a mesma
+    semente, as mãos e todos os sorteios da partida se repetem.
+    """
+    if not niveis:
+        raise ValueError("Escolha pelo menos um bot.")
+    for lugar, nivel in niveis.items():
+        if lugar not in range(1, len(JOGADORES_DEMO)):
+            raise ValueError("Lugar inválido para bot.")
+        if nivel not in NIVEIS:
+            raise ValueError(f"Nível inválido: {nivel!r}.")
+    participantes = (0, *sorted(niveis))
+    estado = EstadoPartida(
+        casas=_tabuleiro_vazio(participantes),
+        pontos=[0 for _ in JOGADORES_DEMO],
+        rodada=1,
+        cartas=_cartas_novas(),
+        participantes=participantes,
+        niveis={lugar: niveis[lugar] for lugar in sorted(niveis)},
+        sorteio=random.Random(semente),
+        mensagem="Partida contra o computador: você começa. Ligue a sua base à fonte.",
+    )
+    for jogador in participantes:
+        estado.maos[jogador] = [_sortear_peca(estado.sorteio) for _ in range(TAMANHO_MAO)]
+    return estado
+
+
+def copiar(estado: EstadoPartida) -> EstadoPartida:
+    """Cópia independente, bem mais rápida que copy.deepcopy, para os bots testarem jogadas."""
+    sorteio = random.Random()
+    sorteio.setstate(estado.sorteio.getstate())
+    return replace(
+        estado,
+        casas=[[replace(casa) for casa in linha] for linha in estado.casas],
+        maos=[[PecaMao(p.formato, p.saidas) for p in mao] for mao in estado.maos],
+        pontos=list(estado.pontos),
+        historico=list(estado.historico),
+        energizados=set(estado.energizados),
+        sorteio=sorteio,
+        cartas=[set(c) for c in estado.cartas],
+        pontes=list(estado.pontes),
+        niveis=dict(estado.niveis),
+    )
 
 
 def _vizinhos_conectados(estado: EstadoPartida, linha: int, coluna: int) -> list[tuple[int, int]]:
