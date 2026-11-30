@@ -147,6 +147,24 @@ def aplicar(estado: t.EstadoPartida, jogador: int, jogada: Jogada) -> bool:
     return not estado.erro
 
 
+# Bot fácil: chance de cada tipo de jogada. Sem os pesos, o Isolante (que serve em qualquer
+# casa vazia) seria sorteado quase sempre.
+PESOS_DO_FACIL = {TipoJogada.COLOCAR: 6, TipoJogada.GIRAR: 2, TipoJogada.CARTA: 1, TipoJogada.PASSAR: 1}
+
+
+def escolher_facil(estado: t.EstadoPartida, jogador: int) -> Jogada:
+    """Sorteia o tipo de jogada pelos pesos (só entre os tipos possíveis) e depois uma jogada dele.
+
+    Usa o sorteio da partida, que tem semente: a mesma semente repete as escolhas.
+    """
+    por_tipo: dict[TipoJogada, list[Jogada]] = {}
+    for jogada in jogadas_possiveis(estado, jogador):
+        por_tipo.setdefault(jogada.tipo, []).append(jogada)
+    tipos = sorted(por_tipo)
+    [tipo] = estado.sorteio.choices(tipos, weights=[PESOS_DO_FACIL[tipo] for tipo in tipos])
+    return estado.sorteio.choice(por_tipo[tipo])
+
+
 def jogar_vez_dos_bots(estado: t.EstadoPartida, escolher: Escolher) -> list[str]:
     """Enquanto a vez for de um bot, ele escolhe e joga. Devolve o que cada um fez.
 
