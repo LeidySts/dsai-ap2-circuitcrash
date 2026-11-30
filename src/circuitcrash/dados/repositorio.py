@@ -7,10 +7,12 @@ deve seguir exatamente estes métodos. Detalhes em docs/banco-de-dados.md.
 
 from __future__ import annotations
 
-from datetime import datetime
+from collections.abc import Collection, Sequence
+from datetime import date, datetime
 from typing import Protocol
 
 from circuitcrash.domain.admin import AcaoAdmin
+from circuitcrash.domain.campeonato import Campeonato, Inscricao, PartidaDoCampeonato, Premio
 from circuitcrash.domain.modelos import Avatar, Conquista, Jogador, Missao, ResultadoPartida, ResumoPartida
 
 
@@ -90,4 +92,36 @@ class Repositorio(Protocol):
 
     def total_partidas(self) -> int:
         """Quantas partidas foram gravadas no jogo (não a soma de Jogador.partidas)."""
+        ...
+
+    # Campeonatos (spec 016). As regras (prazo, vagas, classificação, prêmios) ficam em domain/campeonato.py.
+    def criar_campeonato(self, campeonato: Campeonato) -> Campeonato:
+        """Grava o campeonato e devolve uma cópia com o id."""
+        ...
+
+    def listar_campeonatos(self) -> list[Campeonato]:
+        """Na ordem em que foram criados."""
+        ...
+
+    def obter_campeonato(self, campeonato_id: int) -> Campeonato | None: ...
+
+    def inscrever(self, campeonato_id: int, jogador_id: str, quando: datetime) -> None:
+        """KeyError se o campeonato ou o jogador não existe; ValueError se já está inscrito."""
+        ...
+
+    def inscricoes(self, campeonato_id: int) -> list[Inscricao]:
+        """Da inscrição mais antiga para a mais nova."""
+        ...
+
+    def partidas_no_periodo(self, jogadores: Collection[str], inicio: date, fim: date) -> list[PartidaDoCampeonato]:
+        """Partidas gravadas desses jogadores, terminadas de 00:00 do início a 23:59 do fim, pela hora de término."""
+        ...
+
+    def encerrar_campeonato(self, campeonato_id: int, premios: Sequence[Premio]) -> bool:
+        """Marca como encerrado e paga os prêmios, tudo ou nada.
+
+        As Fagulhas entram direto no saldo (fora do limite diário) e a Coroa vai para o
+        inventário, sem duplicar. Devolve False, sem pagar, se já estava encerrado.
+        KeyError se o campeonato ou algum jogador dos prêmios não existe.
+        """
         ...
