@@ -9,8 +9,7 @@ from starlette.testclient import TestClient
 
 from circuitcrash.app import criar_app
 from circuitcrash.dados.repositorio import Repositorio
-from circuitcrash.dados.sql import RepositorioSQL
-from conftest import HOJE, criar_repo_sql, url_sqlite
+from conftest import abrir_repo_sql, criar_repo_sql, url_sqlite
 
 
 @pytest.fixture
@@ -161,7 +160,7 @@ def test_partida_do_novato_usa_k_provisorio(cliente: TestClient) -> None:
 
 def test_fim_de_partida_com_banco_persiste(cliente_sql: TestClient, tmp_path: Path) -> None:
     _jogar_ate_o_fim(cliente_sql)
-    reaberto = RepositorioSQL(url_sqlite(tmp_path), hoje=lambda: HOJE)
+    reaberto = abrir_repo_sql(url_sqlite(tmp_path))
     veterano = reaberto.obter_jogador("veterano")
     assert veterano is not None
     assert (veterano.fagulhas, veterano.rating, veterano.partidas) == (335, 1466, 49)

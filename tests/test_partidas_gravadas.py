@@ -1,17 +1,18 @@
 """Gravação das partidas terminadas (spec 006), contra a memória e o banco."""
 
+from datetime import datetime, tzinfo
 from pathlib import Path
 
 import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from circuitcrash.dados import sql as dados_sql
 from circuitcrash.dados.repositorio import Repositorio
-from circuitcrash.dados.sql import RepositorioSQL
 from circuitcrash.dados.tabelas import TabelaParticipacao, TabelaPartida
 from circuitcrash.domain import loja
 from circuitcrash.domain.modelos import ResultadoPartida, ResumoPartida, TipoPartida
-from conftest import HOJE, criar_repo_sql, url_sqlite
+from conftest import HOJE, abrir_repo_sql, criar_repo_sql, url_sqlite
 
 
 def resultado(
@@ -127,7 +128,7 @@ def test_partida_continua_depois_de_reabrir_o_banco(tmp_path: Path) -> None:
     primeiro.registrar_partida("veterano", resultado(colocacao=1, variacao=9, fagulhas=40))
     primeiro.fechar()
 
-    reaberto = RepositorioSQL(url_sqlite(tmp_path), hoje=lambda: HOJE)
+    reaberto = abrir_repo_sql(url_sqlite(tmp_path))
     veterano = reaberto.obter_jogador("veterano")
     assert veterano is not None
     assert (veterano.fagulhas, veterano.rating, veterano.partidas) == (360, 1491, 49)
@@ -144,6 +145,28 @@ def test_partida_grava_tipo_e_horario(tmp_path: Path) -> None:
         assert partida is not None
         assert partida.tipo == "casual"
         assert partida.terminada_em is not None and partida.terminada_em.date() == HOJE
+    sql.fechar()
+
+
+# ---------- os testes não dependem do relógio ----------
+
+
+class _MeiaNoiteEDez(datetime):
+    """Relógio parado às 00:10, antes das 00:30 das partidas de exemplo de "hoje"."""
+
+    @classmethod
+    def now(cls, tz: tzinfo | None = None) -> "_MeiaNoiteEDez":
+        return cls(2026, 11, 28, 0, 10)
+
+
+def test_partida_gravada_vem_primeiro_mesmo_logo_depois_da_meia_noite(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Na CI (UTC), 00:00-00:30 é 21:00-21:30 no Brasil: nesse horário os testes falhavam.
+    monkeypatch.setattr(dados_sql, "datetime", _MeiaNoiteEDez)
+    sql = criar_repo_sql(tmp_path)
+    sql.registrar_partida("veterano", resultado(colocacao=2, pontos=11, variacao=5, fagulhas=25))
+    assert sql.partidas_recentes("veterano")[0] == ResumoPartida(2, 11, 5, 25, "hoje")
     sql.fechar()
 
 
