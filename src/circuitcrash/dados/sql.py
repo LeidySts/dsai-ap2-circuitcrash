@@ -40,6 +40,7 @@ from circuitcrash.domain.modelos import (
     Raridade,
     ResultadoPartida,
     ResumoPartida,
+    TipoPartida,
 )
 
 # Campos do Jogador copiados para a tabela ao salvar (google_sub e ordem ficam de fora).
@@ -209,7 +210,7 @@ class RepositorioSQL:
         # Do primeiro minuto do início até antes do primeiro minuto do dia seguinte ao fim.
         de, ate = datetime.combine(inicio, time.min), datetime.combine(fim + timedelta(days=1), time.min)
         consulta = (
-            select(TabelaParticipacao, TabelaPartida.terminada_em)
+            select(TabelaParticipacao, TabelaPartida.terminada_em, TabelaPartida.tipo)
             .join(TabelaPartida, TabelaPartida.id == TabelaParticipacao.partida_id)
             .where(
                 TabelaParticipacao.jogador_id.in_(list(jogadores)),
@@ -220,8 +221,10 @@ class RepositorioSQL:
         )
         with self._sessao() as s:
             return [
-                PartidaDoCampeonato(p.jogador_id, terminada_em, p.colocacao, p.pontos)
-                for p, terminada_em in s.execute(consulta)
+                PartidaDoCampeonato(
+                    p.jogador_id, terminada_em, p.colocacao, p.pontos, ranqueada=tipo == TipoPartida.RANQUEADA
+                )
+                for p, terminada_em, tipo in s.execute(consulta)
                 if terminada_em is not None
             ]
 

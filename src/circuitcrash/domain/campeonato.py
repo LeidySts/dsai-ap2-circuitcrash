@@ -121,12 +121,16 @@ class Inscricao:
 
 @dataclass(frozen=True)
 class PartidaDoCampeonato:
-    """Uma partida gravada (spec 006) de um jogador, com a hora em que terminou."""
+    """Uma partida gravada (spec 006) de um jogador, com a hora em que terminou.
+
+    Só as ranqueadas contam no campeonato; as casuais (como contra o computador, spec 017) não.
+    """
 
     jogador_id: str
     terminada_em: datetime
     colocacao: int
     pontos: int
+    ranqueada: bool = True
 
 
 @dataclass(frozen=True)
@@ -157,7 +161,9 @@ def classificacao(
         (
             p
             for p in partidas
-            if p.jogador_id in inscrito_em and campeonato.inicio <= p.terminada_em.date() <= campeonato.fim
+            if p.ranqueada
+            and p.jogador_id in inscrito_em
+            and campeonato.inicio <= p.terminada_em.date() <= campeonato.fim
         ),
         key=lambda p: p.terminada_em,
     )
