@@ -211,11 +211,32 @@ def test_distancia_diminui_quando_a_peca_aproxima_da_fonte() -> None:
 
 def test_ligado_a_fonte_a_distancia_e_ate_o_objetivo_livre_mais_perto() -> None:
     # Na demonstração, a Lia está ligada à fonte e já capturou a bateria (1, 4). A lâmpada (3, 6)
-    # encosta na peça dela (2, 6), que não tem saída para o sul: falta um giro, nenhuma casa vazia.
+    # encosta na peça dela (2, 6), que não tem saída para o sul: falta 1 giro.
     estado = t.nova_partida()
-    assert bots.distancia(estado, LIA) == 0
-    # O Bruno, ligado à fonte e com a lâmpada (5, 1) capturada: o núcleo (5, 4) fica a 1 casa, (5, 3).
-    assert bots.distancia(estado, BRUNO) == 1
+    assert bots.distancia(estado, LIA) == 1
+    # O Bruno, ligado à fonte e com a lâmpada (5, 1) capturada: o núcleo (5, 4) fica atrás de (5, 3),
+    # que está abaixo da peça (4, 3); ela não aponta para o sul: 1 giro + 1 casa.
+    assert bots.distancia(estado, BRUNO) == 2
+
+
+def test_a_distancia_conta_o_giro_quando_a_ponta_nao_aponta_para_o_caminho() -> None:
+    # Uma reta NS em (1, 0) aponta para (2, 0); para seguir para a direita, em (1, 1), precisa girar.
+    estado = t.nova_partida_contra_bots({LIA: "facil"}, semente=1)
+    estado.casas[1][0] = t.Casa(t.TipoCasa.PECA, "NS", VOCE)
+    estado.casas[2][0] = t.Casa(t.TipoCasa.BLOQUEIO)
+    estado.casas[0][1] = t.Casa(t.TipoCasa.BLOQUEIO)
+    # Caminho: girar (1, 0) e preencher (1, 1), (1, 2), (1, 3), (2, 3) = 1 giro + 4 casas.
+    assert bots.distancia(estado, VOCE) == 5
+    estado.casas[1][0] = t.Casa(t.TipoCasa.PECA, "NE", VOCE)
+    assert bots.distancia(estado, VOCE) == 4
+
+
+def test_a_base_nao_gira() -> None:
+    # A base (0, 0) só tem saídas para leste e sul; com as duas bloqueadas, não há caminho.
+    estado = t.nova_partida_contra_bots({LIA: "facil"}, semente=1)
+    estado.casas[0][1] = t.Casa(t.TipoCasa.BLOQUEIO)
+    estado.casas[1][0] = t.Casa(t.TipoCasa.BLOQUEIO)
+    assert bots.distancia(estado, VOCE) == bots.SEM_CAMINHO
 
 
 def test_sem_caminho_a_distancia_e_o_maximo() -> None:
