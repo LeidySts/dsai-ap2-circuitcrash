@@ -479,8 +479,13 @@ def _recusar(estado: EstadoPartida, mensagem: str) -> bool:
 
 
 def classificacao(estado: EstadoPartida) -> list[tuple[int, Jogador, int]]:
-    """Lista (colocação, jogador, pontos), do 1º ao 4º."""
-    ordem = sorted(JOGADORES_DEMO, key=lambda j: (-estado.pontos[j.indice], j.indice))
+    """Lista (colocação, jogador, pontos), do 1º ao último.
+
+    Na demonstração entram os 4 jogadores (Lia, Bruno e Kai têm pontos, mesmo sem jogar);
+    contra o computador, só quem participa da partida.
+    """
+    em_jogo = [JOGADORES_DEMO[j] for j in estado.participantes] if estado.niveis else list(JOGADORES_DEMO)
+    ordem = sorted(em_jogo, key=lambda j: (-estado.pontos[j.indice], j.indice))
     return [(i + 1, j, estado.pontos[j.indice]) for i, j in enumerate(ordem)]
 
 

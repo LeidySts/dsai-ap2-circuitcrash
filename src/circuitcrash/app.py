@@ -27,9 +27,9 @@ from starlette.templating import Jinja2Templates
 from circuitcrash.dados.config import url_do_banco
 from circuitcrash.dados.fabrica import criar_repositorio
 from circuitcrash.dados.repositorio import Repositorio
-from circuitcrash.domain import admin, campeonato, conta, economia, loja, tabuleiro
+from circuitcrash.domain import admin, bots, campeonato, conta, economia, loja, tabuleiro
 from circuitcrash.domain.economia import LIMITE_DIARIO_FAGULHAS, RECOMPENSA_COLOCACAO
-from circuitcrash.domain.modelos import PRECOS, Jogador, Raridade, ResultadoPartida
+from circuitcrash.domain.modelos import PRECOS, Jogador, Raridade, ResultadoPartida, TipoPartida
 from circuitcrash.login import google
 from circuitcrash.mcps import servidor as servidor_mcp
 from circuitcrash.web import visao
@@ -498,7 +498,9 @@ def _gravar_se_terminou(request: Request, estado: tabuleiro.EstadoPartida) -> bo
         return False
     repo = _repo(request)
     jogador = _jogador(request)
-    resultado = economia.resultado_da_demo(jogador, estado, repo.fagulhas_ganhas_hoje(jogador.id))
+    # Contra o computador a partida é casual: metade das Fagulhas, sem rating e fora dos campeonatos.
+    tipo = TipoPartida.CASUAL if estado.niveis else TipoPartida.RANQUEADA
+    resultado = economia.resultado_da_demo(jogador, estado, repo.fagulhas_ganhas_hoje(jogador.id), tipo)
     repo.registrar_partida(jogador.id, resultado)
     _resultados[chave] = resultado
     return True
@@ -531,6 +533,7 @@ async def partida(request: Request) -> Response:
 
 async def _responder_jogo(request: Request) -> Response:
     estado = _partida(request)
+    bots.jogar_vez_dos_bots(estado)
     gravou = _gravar_se_terminou(request, estado)
     if request.headers.get("hx-request"):
         resposta = templates.TemplateResponse(request, "_jogo.html", _contexto_partida(request, estado))
@@ -588,6 +591,32 @@ async def acao_carta(request: Request) -> Response:
     return await _responder_jogo(request)
 
 
+LUGARES_DOS_BOTS = [(j.indice, j.nome) for j in tabuleiro.JOGADORES_DEMO[1:]]
+NOMES_DOS_NIVEIS = {"facil": "Fácil", "medio": "Médio", "dificil": "Difícil"}
+
+
+async def pagina_contra_bots(request: Request) -> Response:
+    """Página para montar a partida contra o computador (spec 017, FR-001)."""
+    return _render(request, "contra_bots.html", "jogar", lugares=LUGARES_DOS_BOTS, niveis=NOMES_DOS_NIVEIS)
+
+
+async def montar_contra_bots(request: Request) -> Response:
+    """Cria a partida contra os bots escolhidos e leva para a tela da partida."""
+    form = await request.form()
+    niveis = {lugar: str(form.get(f"lugar_{lugar}", "")) for lugar, _ in LUGARES_DOS_BOTS}
+    try:
+        estado = tabuleiro.nova_partida_contra_bots(
+            {lugar: nivel for lugar, nivel in niveis.items() if nivel}, request.app.state.sortear_semente()
+        )
+    except ValueError as erro:
+        _avisar(request, False, str(erro))
+        return RedirectResponse("/partida/contra-bots", status_code=303)
+    chave = secrets.token_hex(8)
+    request.session["partida_id"] = chave
+    _partidas[chave] = estado
+    return RedirectResponse("/partida", status_code=303)
+
+
 async def acao_nova(request: Request) -> Response:
     _encerrar_partida(request)
     _partida(request)
@@ -599,6 +628,7 @@ def criar_app(
     google_config: google.ConfigGoogle | None = None,
     trocar_codigo: google.TrocarCodigo | None = None,
     hoje: Callable[[], date] | None = None,
+    sortear_semente: Callable[[], int] | None = None,
 ) -> Starlette:
     rotas = [
         Route("/", inicio),
@@ -609,6 +639,8 @@ def criar_app(
         Route("/partida/passar", acao_passar, methods=["POST"]),
         Route("/partida/carta", acao_carta, methods=["POST"]),
         Route("/partida/nova", acao_nova, methods=["POST"]),
+        Route("/partida/contra-bots", pagina_contra_bots),
+        Route("/partida/contra-bots", montar_contra_bots, methods=["POST"]),
         Route("/perfil", perfil),
         Route("/loja", pagina_loja),
         Route("/loja/comprar", comprar, methods=["POST"]),
@@ -656,6 +688,8 @@ def criar_app(
     app.state.admin_usuario = os.environ.get("ADMIN_USUARIO")
     # Dia de "hoje" para as regras com data (spec 016); os testes passam um dia fixo.
     app.state.hoje = hoje or date.today
+    # Semente de cada partida contra o computador (spec 017); os testes passam uma fixa.
+    app.state.sortear_semente = sortear_semente or (lambda: secrets.randbelow(2**31))
     return app
 
 
