@@ -165,9 +165,9 @@ def escolher_facil(estado: t.EstadoPartida, jogador: int) -> Jogada:
     return estado.sorteio.choice(por_tipo[tipo])
 
 
-# No empate de nota, a jogada mais útil: colocar ou girar antes de passar, e passar antes de
-# gastar uma carta sem vantagem.
-PREFERENCIA_NO_EMPATE = {TipoJogada.COLOCAR: 3, TipoJogada.GIRAR: 2, TipoJogada.PASSAR: 1, TipoJogada.CARTA: 0}
+# No empate de nota: colocar (aumenta o próprio circuito), depois passar. Girar sem ganho
+# mexeria à toa nas peças dos outros, e carta sem ganho seria desperdício.
+PREFERENCIA_NO_EMPATE = {TipoJogada.COLOCAR: 3, TipoJogada.PASSAR: 2, TipoJogada.GIRAR: 1, TipoJogada.CARTA: 0}
 
 
 def _melhores(estado: t.EstadoPartida, jogador: int, nota: Callable[[Jogada], tuple[int, ...]]) -> Jogada:
@@ -204,11 +204,58 @@ def escolher_medio(estado: t.EstadoPartida, jogador: int) -> Jogada:
     return _melhores(estado, jogador, nota)
 
 
-def jogar_vez_dos_bots(estado: t.EstadoPartida, escolher: Escolher) -> list[str]:
+# Bot difícil: força de um jogador. Um ponto vale mais que tudo; estar ligado à fonte vem
+# depois; cada casa que falta até o alvo tira 1 (no máximo DISTANCIA_MAXIMA, para um
+# circuito sem caminho não valer mais que pontos de verdade).
+PESO_DO_PONTO = 10
+PESO_DE_ESTAR_LIGADO = 4
+DISTANCIA_MAXIMA = 2 * t.TAMANHO
+
+
+def forca(estado: t.EstadoPartida, jogador: int) -> int:
+    """Quão bem o jogador está: pontos, ligação com a fonte e caminho até o próximo alvo."""
+    _, ligado, _ = t.circuito_do_jogador(estado, jogador)
+    return (
+        PESO_DO_PONTO * estado.pontos[jogador]
+        + PESO_DE_ESTAR_LIGADO * int(ligado)
+        - min(distancia(estado, jogador), DISTANCIA_MAXIMA)
+    )
+
+
+def escolher_dificil(estado: t.EstadoPartida, jogador: int) -> Jogada:
+    """Testa cada jogada numa cópia e fica com a que deixa a maior vantagem sobre o adversário mais forte.
+
+    A nota é a força do bot menos a maior força entre os adversários: por isso ele também
+    corta o circuito de quem está na frente e bloqueia o caminho dele com o Isolante. No
+    empate, vale a mesma preferência por tipo de jogada do médio.
+    """
+    adversarios = [j for j in estado.participantes if j != jogador]
+
+    def nota(jogada: Jogada) -> tuple[int, ...]:
+        depois = _depois_de(estado, jogador, jogada)
+        maior_adversario = max((forca(depois, a) for a in adversarios), default=0)
+        return (forca(depois, jogador) - maior_adversario, PREFERENCIA_NO_EMPATE[jogada.tipo])
+
+    return _melhores(estado, jogador, nota)
+
+
+ESTRATEGIAS: dict[Nivel, Escolher] = {
+    Nivel.FACIL: escolher_facil,
+    Nivel.MEDIO: escolher_medio,
+    Nivel.DIFICIL: escolher_dificil,
+}
+
+
+def escolher_pelo_nivel(estado: t.EstadoPartida, jogador: int) -> Jogada:
+    """A estratégia do nível do bot, guardado na partida."""
+    return ESTRATEGIAS[Nivel(estado.niveis[jogador])](estado, jogador)
+
+
+def jogar_vez_dos_bots(estado: t.EstadoPartida, escolher: Escolher = escolher_pelo_nivel) -> list[str]:
     """Enquanto a vez for de um bot, ele escolhe e joga. Devolve o que cada um fez.
 
-    Se uma estratégia escolher uma jogada que as regras recusam, o bot passa a vez: a
-    partida nunca trava por causa de um bot.
+    Por padrão, cada bot usa a estratégia do seu nível. Se uma estratégia escolher uma
+    jogada que as regras recusam, o bot passa a vez: a partida nunca trava por causa de um bot.
     """
     feitas: list[str] = []
     while not estado.terminou and estado.vez in estado.niveis:
