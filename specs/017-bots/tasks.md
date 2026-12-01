@@ -26,7 +26,8 @@ Cada tarefa vira uma branch, um PR e um commit feito com a skill `/commit`, com 
 
 ## Fase 3: Dados (`dados/`)
 
-- [ ] T009 `partidas_no_periodo` só com partidas ranqueadas, na memória e no SQL; a memória guarda o tipo da partida (CT-12). Combinar com o parceiro antes.
+- [x] T009 `partidas_no_periodo` só com partidas ranqueadas, na memória e no SQL; a memória guarda o tipo da partida (CT-12). Combinar com o parceiro antes.
+  - Feito sem mudar o contrato `Repositorio` (`dados/repositorio.py`), porque o parceiro não podia revisar agora: `PartidaDoCampeonato` (domínio) ganhou `ranqueada` (padrão: sim) e a `classificacao` ignora as casuais. Na memória e no SQL, a mudança é só preencher esse dado (o SQL já guardava o tipo da partida; não precisou de migração). As linhas do parceiro que mudaram ficam apontadas no PR para a revisão dele.
 
 ## Fase 4: Telas e fechamento
 

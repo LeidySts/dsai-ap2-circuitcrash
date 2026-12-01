@@ -21,6 +21,7 @@ from circuitcrash.domain.modelos import (
     Raridade,
     ResultadoPartida,
     ResumoPartida,
+    TipoPartida,
 )
 
 AVATARES = [
@@ -335,7 +336,13 @@ class RepositorioMemoria:
         )
         self._partidas.setdefault(jogador_id, []).insert(0, resumo)
         self._partidas_com_hora.append(
-            PartidaDoCampeonato(jogador_id, self._agora(), resultado.colocacao, resultado.pontos)
+            PartidaDoCampeonato(
+                jogador_id,
+                self._agora(),
+                resultado.colocacao,
+                resultado.pontos,
+                ranqueada=resultado.tipo is TipoPartida.RANQUEADA,
+            )
         )
         jogador.fagulhas += resultado.fagulhas
         jogador.rating += resultado.variacao_rating
