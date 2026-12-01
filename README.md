@@ -2,11 +2,20 @@
 
 Puzzle de circuitos por turnos para 4 jogadores, jogado no navegador do computador ou do celular. Ligue sua base à fonte de energia central, capture objetivos e troque Fagulhas por avatares.
 
-**Dupla:** Henrique Lima e Severino Sobrinho
+**Dupla (AP2):** Leidiane Santos e Didimo Luan
+
+Este projeto continua o CircuitCrash criado por Henrique Lima e Severino Sobrinho na AP1 ([henriquelm-io/dsai-ap1-circuitcrash](https://github.com/henriquelm-io/dsai-ap1-circuitcrash)).
 
 **Jogue online:** <https://circuitcrash-7ohn.onrender.com> (plano gratuito do Render: o primeiro acesso depois de um tempo parado pode levar alguns segundos)
 
 Esta versão traz a **interface web completa**: partida de demonstração jogável, perfil, loja de avatares, ranking e regras. Os dados ficam num **banco SQLite** (ou PostgreSQL), ou em memória se nenhum banco for configurado. Quem quiser entra com a **conta Google** e ganha um perfil próprio; sem login, os perfis de demonstração continuam funcionando. Quem administra o jogo tem um **painel de administração** em `/admin`, onde também cria os **campeonatos**, com inscrição, classificação e prêmios.
+
+## O que mudou na AP2
+
+- **Jogar contra o computador:** uma partida do zero contra 1 a 3 bots, cada um no seu nível (fácil, médio ou difícil), em `/partida/contra-bots`.
+- **Regras da partida para vários jogadores:** cada jogador tem a sua mão, a sua vez e as suas cartas, e os bots seguem as mesmas regras do "Você".
+
+Especificação: [SPEC/2026-11-30-bots.md](SPEC/2026-11-30-bots.md). Issue: [#72](https://github.com/LeidySts/dsai-ap2-circuitcrash/issues/72).
 
 
 ## Cartas especiais
