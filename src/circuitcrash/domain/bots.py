@@ -7,7 +7,7 @@ seria recusado para uma pessoa.
 
 from __future__ import annotations
 
-from collections import deque
+import heapq
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from enum import StrEnum
@@ -210,6 +210,9 @@ def escolher_medio(estado: t.EstadoPartida, jogador: int) -> Jogada:
 PESO_DO_PONTO = 10
 PESO_DE_ESTAR_LIGADO = 4
 DISTANCIA_MAXIMA = 2 * t.TAMANHO
+# Na nota do difícil, o próprio progresso vale o dobro do prejuízo ao adversário. Com peso
+# igual, ele gastava turnos demais atrapalhando e não chegava à fonte nas 12 rodadas (T008).
+PESO_DO_PROPRIO_PROGRESSO = 2
 
 
 def forca(estado: t.EstadoPartida, jogador: int) -> int:
@@ -225,16 +228,17 @@ def forca(estado: t.EstadoPartida, jogador: int) -> int:
 def escolher_dificil(estado: t.EstadoPartida, jogador: int) -> Jogada:
     """Testa cada jogada numa cópia e fica com a que deixa a maior vantagem sobre o adversário mais forte.
 
-    A nota é a força do bot menos a maior força entre os adversários: por isso ele também
-    corta o circuito de quem está na frente e bloqueia o caminho dele com o Isolante. No
-    empate, vale a mesma preferência por tipo de jogada do médio.
+    A nota é a força do bot (com peso PESO_DO_PROPRIO_PROGRESSO) menos a maior força entre os
+    adversários: por isso ele também corta o circuito de quem está na frente e bloqueia o
+    caminho dele com o Isolante. No empate, vale a mesma preferência por tipo do médio.
     """
     adversarios = [j for j in estado.participantes if j != jogador]
 
     def nota(jogada: Jogada) -> tuple[int, ...]:
         depois = _depois_de(estado, jogador, jogada)
         maior_adversario = max((forca(depois, a) for a in adversarios), default=0)
-        return (forca(depois, jogador) - maior_adversario, PREFERENCIA_NO_EMPATE[jogada.tipo])
+        propria = PESO_DO_PROPRIO_PROGRESSO * forca(depois, jogador)
+        return (propria - maior_adversario, PREFERENCIA_NO_EMPATE[jogada.tipo])
 
     return _melhores(estado, jogador, nota)
 
@@ -267,11 +271,12 @@ def jogar_vez_dos_bots(estado: t.EstadoPartida, escolher: Escolher = escolher_pe
 
 
 def distancia(estado: t.EstadoPartida, jogador: int) -> int:
-    """Quantas casas vazias faltam, no caminho mais curto, para o circuito chegar ao alvo.
+    """Quantas jogadas faltam, no melhor caminho, para o circuito chegar ao alvo.
 
-    O alvo é a fonte; depois de ligado à fonte, é o objetivo mais perto que ainda não é
-    do jogador (0 se não houver nenhum). Conta casas a preencher, sem contar giros; sem
-    caminho por casas vazias, devolve SEM_CAMINHO.
+    Conta 1 por casa vazia a preencher e 1 pelo giro de uma peça da ponta do circuito que
+    não aponta para o caminho (a base não gira: dela só se sai pelas próprias saídas). O
+    alvo é a fonte; depois de ligado à fonte, é o objetivo mais perto que ainda não é do
+    jogador (0 se não houver nenhum). Sem caminho por casas vazias, devolve SEM_CAMINHO.
     """
     circuito, energizado, _ = t.circuito_do_jogador(estado, jogador)
     if energizado:
@@ -285,21 +290,33 @@ def distancia(estado: t.EstadoPartida, jogador: int) -> int:
     else:
         alvos = {t.CENTRO}
 
-    passos: dict[tuple[int, int], int] = {}
-    fila: deque[tuple[int, int]] = deque()
-    for pos in sorted(circuito):
+    # Busca pelo menor custo (Dijkstra): (custo, casa, se a casa é um alvo).
+    fila: list[tuple[int, tuple[int, int], bool]] = []
+    for linha, coluna in sorted(circuito):
+        casa = estado.casa(linha, coluna)
+        for direcao, (dl, dc) in t.DIRECOES.items():
+            viz = (linha + dl, coluna + dc)
+            if not (0 <= viz[0] < t.TAMANHO and 0 <= viz[1] < t.TAMANHO):
+                continue
+            aponta = direcao in casa.saidas
+            if not aponta and casa.tipo is not t.TipoCasa.PECA:
+                continue  # a base não gira
+            giro = 0 if aponta else 1
+            if viz in alvos:
+                heapq.heappush(fila, (giro, viz, True))
+            elif estado.casa(*viz).tipo is t.TipoCasa.VAZIA:
+                heapq.heappush(fila, (giro + 1, viz, False))
+    custos: dict[tuple[int, int], int] = {}
+    while fila:
+        custo, pos, e_alvo = heapq.heappop(fila)
+        if e_alvo:
+            return custo
+        if pos in custos:
+            continue
+        custos[pos] = custo
         for viz in _vizinhas(*pos):
             if viz in alvos:
-                return 0
-            if estado.casa(*viz).tipo is t.TipoCasa.VAZIA and viz not in passos:
-                passos[viz] = 1
-                fila.append(viz)
-    while fila:
-        atual = fila.popleft()
-        for viz in _vizinhas(*atual):
-            if viz in alvos:
-                return passos[atual]
-            if estado.casa(*viz).tipo is t.TipoCasa.VAZIA and viz not in passos:
-                passos[viz] = passos[atual] + 1
-                fila.append(viz)
+                heapq.heappush(fila, (custo, viz, True))
+            elif estado.casa(*viz).tipo is t.TipoCasa.VAZIA and viz not in custos:
+                heapq.heappush(fila, (custo + 1, viz, False))
     return SEM_CAMINHO

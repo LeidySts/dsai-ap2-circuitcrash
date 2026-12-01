@@ -17,7 +17,12 @@ Cada tarefa vira uma branch, um PR e um commit feito com a skill `/commit`, com 
 - [ ] T005 Bot fácil: sorteio com semente; mesma semente, mesmas jogadas (CT-05).
 - [ ] T006 Bot médio: mais pontos agora, depois menor distância; usa a Ponte quando ela liga à fonte (CT-06, CT-07 e CT-09).
 - [ ] T007 Bot difícil: diferença para o líder, corta o circuito de quem está na frente e usa o Isolante contra ele (CT-08 e CT-09).
-- [ ] T008 Torneio de força com sementes fixas (o nível mais alto vence a maioria) e tempo de um turno do difícil abaixo de 0,2 s (CT-13).
+- [x] T008 Torneio de força com sementes fixas (o nível mais alto vence a maioria) e tempo de um turno do difícil abaixo de 0,2 s (CT-13).
+  - Primeiro torneio (8 sementes, 2 jogadores em cantos opostos, cada semente com os lugares trocados): médio × fácil 6 × 1 com 9 empates, difícil × médio 1 × 0 com 15, difícil × fácil 4 × 0 com 12. Quase todos os empates eram 0 a 0.
+  - Causas: a distância do T004 ignorava para onde as peças apontam (o bot não via vantagem em girar a ponta do próprio circuito e passava a vez), e o difícil gastava turnos demais atrapalhando o adversário.
+  - Ajustes, testados antes num script fora do projeto: a distância passa a contar 1 por giro da ponta do circuito (a base não gira), com os testes de distância do T004 atualizados; o difícil pesa o próprio progresso 2 vezes. Resultado: 12 × 1, 8 × 1 e 10 × 0.
+  - Critério do CT-13 ajustado pela autora: contam só as partidas decididas (pelo menos metade das partidas, e o nível mais alto vence a maioria delas). Spec atualizada.
+  - Tempo: média de um turno do difícil abaixo de 0,2 s e pior turno abaixo de 0,4 s (folga para a CI), numa partida com 4 jogadores.
 
 ## Fase 3: Dados (`dados/`)
 
