@@ -3,8 +3,13 @@
 {% block conteudo %}
 <div class="cabecalho-partida">
   <div>
+    {% if contra_bots %}
+    <h1>Partida contra o computador</h1>
+    <p class="suave" style="margin: 4px 0 0">Você joga primeiro; depois, cada bot faz a sua jogada. <a href="/partida/contra-bots">Mudar os adversários</a></p>
+    {% else %}
     <h1>Partida de demonstração</h1>
-    <p class="suave" style="margin: 4px 0 0">Os adversários estão parados nesta versão: só você joga.</p>
+    <p class="suave" style="margin: 4px 0 0">Os adversários estão parados nesta versão: só você joga. <a href="/partida/contra-bots">Jogar contra o computador</a></p>
+    {% endif %}
   </div>
 </div>
 {% include "_jogo.html" %}

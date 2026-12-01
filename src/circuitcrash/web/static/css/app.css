@@ -378,3 +378,5 @@ button.casa:focus-visible { outline: 3px solid var(--ambar); outline-offset: 2px
   background: var(--painel); color: var(--texto); font: inherit; padding: 0 10px;
 }
 .montar .botao { min-height: 44px; }
+/* Partida contra o computador (spec 017): a base sem jogador aparece apagada. */
+.cartao-jogador.fora { opacity: 0.55; }

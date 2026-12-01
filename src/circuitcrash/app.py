@@ -507,17 +507,28 @@ def _gravar_se_terminou(request: Request, estado: tabuleiro.EstadoPartida) -> bo
 
 
 def _contexto_partida(request: Request, estado: tabuleiro.EstadoPartida) -> dict[str, Any]:
+    contra_bots = bool(estado.niveis)
     jogadores = [
-        {"j": j, "pontos": estado.pontos[j.indice], "energizado": tabuleiro.circuito_do_jogador(estado, j.indice)[1]}
+        {
+            "j": j,
+            "pontos": estado.pontos[j.indice],
+            "energizado": tabuleiro.circuito_do_jogador(estado, j.indice)[1],
+            # Contra o computador: o nível de cada bot e as bases sem jogador.
+            "nivel": NOMES_DOS_NIVEIS.get(estado.niveis.get(j.indice, ""), ""),
+            "fora": contra_bots and j.indice not in estado.participantes,
+        }
         for j in tabuleiro.JOGADORES_DEMO
     ]
+    # A partida contra o computador é casual: a colocação paga metade (spec 017).
+    recompensas = {c: v // 2 for c, v in RECOMPENSA_COLOCACAO.items()} if contra_bots else RECOMPENSA_COLOCACAO
     return {
         "estado": estado,
+        "contra_bots": contra_bots,
         "casas": visao.casas(estado),
         "mao": visao.mao(estado),
         "jogadores": jogadores,
         "classificacao": tabuleiro.classificacao(estado) if estado.terminou else [],
-        "recompensas": RECOMPENSA_COLOCACAO,
+        "recompensas": recompensas,
         "max_rodadas": tabuleiro.MAX_RODADAS,
         "objetivos": tabuleiro.OBJETIVOS,
         "resultado": _resultados.get(request.session.get("partida_id", "")),
@@ -600,26 +611,37 @@ async def pagina_contra_bots(request: Request) -> Response:
     return _render(request, "contra_bots.html", "jogar", lugares=LUGARES_DOS_BOTS, niveis=NOMES_DOS_NIVEIS)
 
 
+def _comecar_contra_bots(request: Request, niveis: dict[int, str]) -> None:
+    """Partida nova contra estes bots, com semente nova, na sessão do jogador.
+
+    Levanta ValueError (das regras) se a escolha de bots for inválida.
+    """
+    estado = tabuleiro.nova_partida_contra_bots(niveis, request.app.state.sortear_semente())
+    chave = secrets.token_hex(8)
+    request.session["partida_id"] = chave
+    _partidas[chave] = estado
+
+
 async def montar_contra_bots(request: Request) -> Response:
     """Cria a partida contra os bots escolhidos e leva para a tela da partida."""
     form = await request.form()
     niveis = {lugar: str(form.get(f"lugar_{lugar}", "")) for lugar, _ in LUGARES_DOS_BOTS}
     try:
-        estado = tabuleiro.nova_partida_contra_bots(
-            {lugar: nivel for lugar, nivel in niveis.items() if nivel}, request.app.state.sortear_semente()
-        )
+        _comecar_contra_bots(request, {lugar: nivel for lugar, nivel in niveis.items() if nivel})
     except ValueError as erro:
         _avisar(request, False, str(erro))
         return RedirectResponse("/partida/contra-bots", status_code=303)
-    chave = secrets.token_hex(8)
-    request.session["partida_id"] = chave
-    _partidas[chave] = estado
     return RedirectResponse("/partida", status_code=303)
 
 
 async def acao_nova(request: Request) -> Response:
+    """Jogar de novo: contra os mesmos bots, se a partida era contra o computador; senão, a demonstração."""
+    niveis = dict(_partida(request).niveis)
     _encerrar_partida(request)
-    _partida(request)
+    if niveis:
+        _comecar_contra_bots(request, niveis)
+    else:
+        _partida(request)
     return await _responder_jogo(request)
 
 

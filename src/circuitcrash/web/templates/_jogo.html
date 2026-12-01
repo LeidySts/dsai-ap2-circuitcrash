@@ -5,11 +5,15 @@
     <h2 class="rotulo">Jogadores</h2>
     <div class="placar">
       {% for item in jogadores %}
-      <div class="cartao-jogador {% if loop.first %}atual{% endif %}">
+      <div class="cartao-jogador {% if loop.first %}atual{% endif %} {% if item.fora %}fora{% endif %}">
         <span class="selo" style="background: {{ item.j.cor }}">{{ item.j.inicial }}</span>
         <span class="nome">
           <strong>{{ item.j.nome }}</strong>
-          <small>{{ "Energizado" if item.energizado else "Sem energia" }}</small>
+          {% if item.fora %}
+          <small>Fora da partida</small>
+          {% else %}
+          <small>{% if item.nivel %}Bot {{ item.nivel | lower }} · {% endif %}{{ "Energizado" if item.energizado else "Sem energia" }}</small>
+          {% endif %}
         </span>
         <span class="mono" aria-label="{{ item.pontos }} pontos">{{ item.pontos }}</span>
       </div>
@@ -46,6 +50,9 @@
         {% set v = resultado.variacao_rating %}
         <p>Rating <span class="mono">{{ resultado.rating_antes }} → {{ resultado.rating_depois }}</span> <span class="mono {{ 'sobe' if v > 0 else 'desce' if v < 0 else 'suave' }}">({{ "%+d" % v }})</span></p>
       </div>
+      {% endif %}
+      {% if contra_bots %}
+      <p class="suave">Partida casual contra o computador: metade das Fagulhas, e o rating não muda.</p>
       {% endif %}
       <ol>
         {% for colocacao, j, pontos in classificacao %}
@@ -140,7 +147,7 @@
       </ul>
     </div>
     <form method="post" action="/partida/nova" hx-post="/partida/nova">
-      <button class="botao fantasma pequeno" type="submit">Recomeçar demonstração</button>
+      <button class="botao fantasma pequeno" type="submit">{{ "Recomeçar contra o computador" if contra_bots else "Recomeçar demonstração" }}</button>
     </form>
   </section>
 </div>
