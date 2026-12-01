@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block titulo %}Jogar contra o computador · CircuitCrash{% endblock %}
+{% block conteudo %}
+<div class="contra-bots">
+  <h1>Jogar contra o computador</h1>
+  <p class="suave">Escolha de 1 a 3 adversários e o nível de cada um. A partida começa do zero e vai até a rodada 12; você joga primeiro e depois cada bot. Vale como partida casual: metade das Fagulhas, sem mudar o rating e fora dos campeonatos.</p>
+  <form class="painel montar" method="post" action="/partida/contra-bots">
+    {% for lugar, nome in lugares %}
+    <label>
+      <span>{{ nome }}</span>
+      <select name="lugar_{{ lugar }}">
+        <option value="" {% if lugar != 1 %}selected{% endif %}>Ninguém</option>
+        {% for valor, rotulo in niveis.items() %}
+        <option value="{{ valor }}" {% if lugar == 1 and valor == "medio" %}selected{% endif %}>{{ rotulo }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% endfor %}
+    <button class="botao" type="submit">Começar partida</button>
+  </form>
+  <p class="suave">Fácil joga ao acaso; médio busca os próprios pontos; difícil também atrapalha quem está na frente.</p>
+  <a href="/partida">Voltar para a partida de demonstração</a>
+</div>
+{% endblock %}

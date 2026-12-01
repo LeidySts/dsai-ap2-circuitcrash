@@ -369,3 +369,12 @@ button.casa:focus-visible { outline: 3px solid var(--ambar); outline-offset: 2px
   .status { font-size: 14px; padding: 8px 12px; }
   .painel { padding: 16px; }
 }
+/* Montar a partida contra o computador (spec 017): alvos de toque de pelo menos 44 px. */
+.contra-bots { max-width: 620px; display: flex; flex-direction: column; gap: 14px; }
+.montar { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; align-items: end; }
+.montar label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.montar select {
+  min-height: 44px; border-radius: 8px; border: 1px solid var(--borda);
+  background: var(--painel); color: var(--texto); font: inherit; padding: 0 10px;
+}
+.montar .botao { min-height: 44px; }
